@@ -47,7 +47,7 @@
   "pnpm": {
     "overrides": {
       "@ledgerhq/errors": "6.22.0",
-      "protobufjs@7": "^7.6.5",
+      "protobufjs@7": "^7.6.6",
       "lodash": "^4.18.0",
       "minimatch@9": "^9.0.7",
       "postcss@8": "^8.5.25",
@@ -56,7 +56,7 @@
       "eslint-config-next>@typescript-eslint/parser": "^8.65.0",
       "sharp": "^0.35.4",
       "qs@6": "^6.16.1",
-      "ws@8": "^8.21.0",
+      "ws@8": "^8.23.0",
       "uuid@8": "^11.1.1",
       "uuid@9": "^11.1.1",
       "bn.js@5": "^5.2.5",
@@ -85,6 +85,10 @@
       "cross-spawn@>=7.0.0 <7.1.1": ">=7.1.1",
       "protobufjs@<=7.6.5": ">=7.6.6",
       "semver@>=7.0.0 <7.8.6": ">=7.8.6",
+      "semver@7": "7.8.6",
+      "eslint-plugin-import>semver": "7.8.6",
+      "eslint-plugin-react>semver": "7.8.6",
+      "node-exports-info>semver": "7.8.6",
       "semver@>=6.0.0 <6.3.2": ">=6.3.2",
       "es-toolkit@>=1.26.0 <1.53.1": ">=1.53.1",
       "postcss-selector-parser@>=4.0.0-rc.0 <6.1.6": ">=6.1.6",
