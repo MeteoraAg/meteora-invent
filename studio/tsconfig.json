@@ -1,12 +1,8 @@
 {
-  "extends": "@meteora-invent/config/typescript/node",
+  "extends": "@meteora-invent/config-typescript/node.json",
   "compilerOptions": {
-    "rootDir": ".",
-    "outDir": "./dist",
-    "noEmit": false,
-    "composite": true,
-    "strictNullChecks": false
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
   },
-  "include": ["**/*.ts", "**/*.js"],
-  "exclude": ["node_modules", "dist", "eslint.config.js"]
+  "include": ["src", "tests"]
 }

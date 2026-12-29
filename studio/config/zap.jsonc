@@ -1,0 +1,68 @@
+{
+  "zap-in-damm-v2": {
+    "pool": "<pool>",
+    "inputMint": "So11111111111111111111111111111111111111112",
+    "amountIn": "0.1",
+    "slippageBps": 100
+    // Set "position" to the NFT mint of a position to deposit into it
+  },
+
+  "zap-in-dlmm": {
+    "pool": "<pool>",
+    "inputMint": "So11111111111111111111111111111111111111112",
+    "amountIn": "0.1",
+    // Quote tokens per base token
+    "minPrice": "0.00009",
+    "maxPrice": "0.00011",
+    "strategy": "spot",
+    "slippageBps": 100
+  },
+
+  "zap-in-dlmm-pro": {
+    "pool": "<pool>",
+    "inputMint": "So11111111111111111111111111111111111111112",
+    "amountIn": "0.1",
+    "minPrice": "0.00009",
+    "maxPrice": "0.00011",
+    "strategy": "spot",
+    "slippageBps": 100
+  },
+
+  "zap-out-damm-v2": {
+    "pool": "<pool>",
+    "outputMint": "So11111111111111111111111111111111111111112",
+    "bps": 10000,
+    "slippageBps": 100,
+    "close": false
+  },
+
+  "zap-out-dlmm": {
+    "pool": "<pool>",
+    "outputMint": "So11111111111111111111111111111111111111112",
+    "bps": 10000,
+    "slippageBps": 100,
+    "close": false
+  },
+
+  "zap-out-dlmm-pro": {
+    "pool": "<pool>",
+    "outputMint": "So11111111111111111111111111111111111111112",
+    "bps": 10000,
+    "slippageBps": 100,
+    "close": false
+  },
+
+  "zap-rebalance-dlmm-position": {
+    "pool": "<pool>",
+    "strategy": "spot",
+    "slippageBps": 100
+  },
+
+  "zap-place-crossed-limit-order": {
+    "pool": "<pool>",
+    "side": "bid",
+    "price": "0.0001",
+    "amount": "0.1",
+    "allowPartialFill": false
+  }
+}

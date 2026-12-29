@@ -1,0 +1,126 @@
+{
+  "damm-v2-create-pool": {
+    "baseMint": "<base mint>",
+    "quoteMint": "So11111111111111111111111111111111111111112",
+    "baseAmount": "1000000",
+    // Without it the pool holds only base tokens
+    "quoteAmount": "100",
+    // Quote tokens per base token
+    "initialPrice": "0.0001",
+    // "config" takes a static config instead: set "configIndex" and drop "parameters"
+    "type": "custom",
+    "parameters": {
+      // fixed, time-linear, time-exponential, market-cap-linear or market-cap-exponential
+      "baseFee": {
+        "mode": "time-exponential",
+        "startingFeeBps": 5000,
+        "endingFeeBps": 100,
+        "periods": 60,
+        "duration": 3600
+      },
+      "dynamicFee": true,
+      // both, quote or compounding (which also takes "compoundingFeeBps")
+      "collectFeeIn": "quote",
+      "activationType": "timestamp"
+    },
+    "lockLiquidity": false
+  },
+
+  "damm-v2-get-pool": { "pool": "<pool>" },
+
+  // "amountOut" asks for an exact output instead of "amountIn"
+  "damm-v2-get-quote": {
+    "pool": "<pool>",
+    "inputMint": "So11111111111111111111111111111111111111112",
+    "amountIn": "0.1"
+  },
+
+  "damm-v2-swap": {
+    "pool": "<pool>",
+    "inputMint": "So11111111111111111111111111111111111111112",
+    "amountIn": "0.1",
+    "slippageBps": 100
+  },
+
+  "damm-v2-get-positions": { "pool": "<pool>" },
+
+  // One of "baseAmount" and "quoteAmount", the pool price sets the other
+  "damm-v2-open-position": { "pool": "<pool>", "quoteAmount": "0.1" },
+
+  // "position" is only needed when the wallet has several positions on the pool
+  "damm-v2-add-liquidity": {
+    "pool": "<pool>",
+    "position": "<position NFT mint>",
+    "quoteAmount": "0.1"
+  },
+
+  "damm-v2-remove-liquidity": {
+    "pool": "<pool>",
+    "position": "<position NFT mint>",
+    "bps": 10000,
+    "slippageBps": 100,
+    // Also claims the fees and rewards
+    "close": true
+  },
+
+  "damm-v2-close-position": {
+    "pool": "<pool>",
+    "position": "<position NFT mint>"
+  },
+
+  "damm-v2-claim-fees": { "pool": "<pool>" },
+
+  "damm-v2-merge-positions": {
+    "pool": "<pool>",
+    "position": "<position NFT mint>",
+    "sourcePosition": "<position NFT mint to close>"
+  },
+
+  "damm-v2-split-position": {
+    "pool": "<pool>",
+    "position": "<position NFT mint>",
+    "bps": 5000,
+    "owner": "<wallet>"
+  },
+
+  "damm-v2-set-position-delegate": {
+    "pool": "<pool>",
+    "position": "<position NFT mint>",
+    "delegate": "<wallet>",
+    // add-liquidity, remove-liquidity, claim-fee, claim-reward, lock-position. The middle three
+    // also come as "-to-owner", which only pays the owner
+    "permissions": ["claim-fee-to-owner", "claim-reward-to-owner"]
+  },
+
+  "damm-v2-lock-position": {
+    "pool": "<pool>",
+    "position": "<position NFT mint>",
+    "bps": 10000,
+    // Or "permanent": true
+    "vesting": {
+      "cliffUnlockBps": 1000,
+      "bpsPerPeriod": 900,
+      "periodFrequency": 2592000,
+      "numberOfPeriod": 10
+    }
+  },
+
+  "damm-v2-refresh-vesting": {
+    "pool": "<pool>",
+    "position": "<position NFT mint>"
+  },
+
+  "damm-v2-initialize-reward": {
+    "pool": "<pool>",
+    "rewardMint": "<reward mint>",
+    "duration": 604800
+  },
+
+  "damm-v2-fund-reward": { "pool": "<pool>", "amount": "10000" },
+
+  "damm-v2-update-reward-duration": { "pool": "<pool>", "duration": 1209600 },
+
+  "damm-v2-update-reward-funder": { "pool": "<pool>", "funder": "<wallet>" },
+
+  "damm-v2-withdraw-ineligible-rewards": { "pool": "<pool>" }
+}

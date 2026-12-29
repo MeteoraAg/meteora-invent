@@ -1,0 +1,56 @@
+{
+  "lock-get-escrow": { "escrow": "<escrow>" },
+
+  // "role": "creator" lists the locks the wallet created
+  "lock-list-escrows": { "role": "recipient" },
+
+  "lock-create-escrow": {
+    "mint": "<mint>",
+    "recipient": "<recipient>",
+    "amount": "1000000",
+    // Times are unix seconds. A year of cliff, then 36 monthly unlocks
+    "startTime": 1798761600,
+    "cliffTime": 1830297600,
+    "cliffAmount": "250000",
+    "period": 2629800,
+    "numberOfPeriods": 36,
+    // creator, recipient, both or neither
+    "cancelBy": "neither",
+    "changeRecipientBy": "neither"
+  },
+
+  "lock-create-escrow-metadata": {
+    "escrow": "<escrow>",
+    "name": "Team tokens",
+    "description": "Team allocation with a one year cliff"
+  },
+
+  "lock-claim": { "escrow": "<escrow>" },
+
+  "lock-cancel-escrow": { "escrow": "<escrow>" },
+
+  "lock-close-escrow": { "escrow": "<escrow>" },
+
+  "lock-update-recipient": {
+    "escrow": "<escrow>",
+    "recipient": "<new recipient>"
+  },
+
+  // recipients.csv has the columns recipient,amount and optionally cliffAmount
+  "lock-create-root-escrow": {
+    "mint": "<mint>",
+    "recipients": "./recipients.csv",
+    "startTime": 1798761600,
+    "period": 2629800,
+    "numberOfPeriods": 12
+  },
+
+  "lock-fund-root-escrow": { "rootEscrow": "<root escrow>" },
+
+  "lock-create-escrow-from-root": {
+    "proofs": "./root-escrow.json",
+    "recipient": "<recipient>"
+  },
+
+  "lock-get-root-escrow": { "rootEscrow": "<root escrow>" }
+}

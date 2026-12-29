@@ -1,0 +1,21 @@
+{
+  "airdrop-sol": {
+    "amount": "1"
+  },
+
+  "create-token": {
+    "name": "My Token",
+    "symbol": "TOKEN",
+    // An image URL or file. Studio uploads the metadata to Irys. Pass "uri" instead if you host your own
+    "image": "https://example.com/token.png",
+    "description": "What the token is for",
+    "website": "https://example.com",
+    "twitter": "https://x.com/example",
+    "supply": "1000000000",
+    "decimals": 6,
+    // null revokes an authority
+    "mintAuthority": null,
+    "freezeAuthority": null,
+    "updateAuthority": null
+  }
+}

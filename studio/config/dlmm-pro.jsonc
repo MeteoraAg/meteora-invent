@@ -1,0 +1,148 @@
+{
+  "dlmm-pro-create-pool": {
+    "baseMint": "<base mint>",
+    "quoteMint": "So11111111111111111111111111111111111111112",
+    // Quote tokens per base token
+    "initialPrice": "0.0001",
+    // "static" takes a published config instead: set "configIndex" and drop "parameters"
+    "type": "launch",
+    "parameters": {
+      "tickSpacing": 10,
+      "baseFee": {
+        "mode": "time-exponential",
+        "startingFeeBps": 5000,
+        "endingFeeBps": 100,
+        "periods": 60,
+        "duration": 3600
+      },
+      "dynamicFee": true,
+      "collectFeeIn": "quote",
+      "activationType": "timestamp",
+      "liquidityMining": false
+    }
+  },
+
+  "dlmm-pro-get-pool": { "pool": "<pool>" },
+
+  "dlmm-pro-get-quote": {
+    "pool": "<pool>",
+    "inputMint": "So11111111111111111111111111111111111111112",
+    "amountIn": "0.1"
+  },
+
+  "dlmm-pro-swap": {
+    "pool": "<pool>",
+    "inputMint": "So11111111111111111111111111111111111111112",
+    "amountIn": "0.1",
+    "slippageBps": 100
+  },
+
+  "dlmm-pro-sync-price": { "pool": "<pool>", "price": "0.0001" },
+
+  "dlmm-pro-increase-oracle-length": { "pool": "<pool>", "length": 100 },
+
+  "dlmm-pro-claim-partner-fee": { "pool": "<pool>" },
+
+  "dlmm-pro-get-positions": { "pool": "<pool>" },
+
+  "dlmm-pro-open-position": {
+    "pool": "<pool>",
+    "amountX": "1000",
+    "amountY": "0.1",
+    "minPrice": "0.00008",
+    "maxPrice": "0.000125",
+    // spot, curve, bid-ask or wave
+    "strategy": "spot",
+    "layout": "horizontal",
+    "maxRanges": 10
+  },
+
+  // "position" is only needed when the wallet has several positions on the pool
+  "dlmm-pro-add-liquidity": {
+    "pool": "<pool>",
+    "position": "<position NFT mint>",
+    "amountX": "1000",
+    "amountY": "0.1"
+  },
+
+  "dlmm-pro-remove-liquidity": {
+    "pool": "<pool>",
+    "position": "<position NFT mint>",
+    "bps": 10000,
+    "slippageBps": 100,
+    // Also claims the fees and rewards
+    "close": true
+  },
+
+  "dlmm-pro-claim-fees": { "pool": "<pool>" },
+
+  "dlmm-pro-compound-fees": {
+    "pool": "<pool>",
+    "position": "<position NFT mint>",
+    "range": 0
+  },
+
+  "dlmm-pro-lock-position": {
+    "pool": "<pool>",
+    "position": "<position NFT mint>",
+    "bps": 10000,
+    // Or "permanent": true
+    "vesting": {
+      "cliffUnlockBps": 1000,
+      "bpsPerPeriod": 900,
+      "periodFrequency": 2592000,
+      "numberOfPeriod": 10
+    }
+  },
+
+  "dlmm-pro-set-position-delegate": {
+    "pool": "<pool>",
+    "position": "<position NFT mint>",
+    "delegate": "<wallet>",
+    // add-liquidity, remove-liquidity, claim-fee, claim-reward, update-range
+    "permissions": ["claim-fee", "claim-reward"]
+  },
+
+  "dlmm-pro-get-limit-orders": { "pool": "<pool>" },
+
+  "dlmm-pro-place-limit-order": {
+    "pool": "<pool>",
+    // An ask sells the base token, a bid buys it with the quote token
+    "side": "ask",
+    "orders": [
+      { "price": "0.00012", "amount": "500" },
+      { "price": "0.00015", "amount": "500" }
+    ]
+  },
+
+  // Or "all": true
+  "dlmm-pro-cancel-limit-order": {
+    "pool": "<pool>",
+    "limitOrder": "<limit order NFT mint>"
+  },
+
+  "dlmm-pro-set-limit-order-delegate": {
+    "limitOrder": "<limit order NFT mint>",
+    "delegate": "<wallet>",
+    "revoke": false
+  },
+
+  "dlmm-pro-initialize-reward": {
+    "pool": "<pool>",
+    "rewardMint": "<reward mint>",
+    "authority": "<wallet>"
+  },
+
+  "dlmm-pro-set-reward-emission": {
+    "pool": "<pool>",
+    "amount": "10000",
+    "duration": 604800
+  },
+
+  "dlmm-pro-update-reward-authority": {
+    "pool": "<pool>",
+    "authority": "<wallet>"
+  },
+
+  "dlmm-pro-withdraw-ineligible-rewards": { "pool": "<pool>" }
+}
