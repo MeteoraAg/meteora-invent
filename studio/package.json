@@ -4,7 +4,7 @@
   "private": true,
   "description": "Command line for Meteora's programs",
   "author": "Dann Wee <dann@raccoons.dev>",
-  "license": "ISC",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "studio": "./bin/studio.js"
