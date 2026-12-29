@@ -1,4 +1,4 @@
-export type ErrorCode =
+type ErrorCode =
   | 'COMMAND_FAILED'
   | 'INVALID_INPUT'
   | 'NOT_FOUND'

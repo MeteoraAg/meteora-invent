@@ -11,7 +11,7 @@ import { createRpc } from './rpc';
 import type { Settings } from './settings';
 import { sendSteps, type Step, type TransactionReport } from './transaction';
 
-export type Network = 'mainnet' | 'devnet' | 'testnet' | 'localnet';
+type Network = 'mainnet' | 'devnet' | 'testnet' | 'localnet';
 
 const GENESIS_HASHES: Record<string, Network> = {
   '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d': 'mainnet',

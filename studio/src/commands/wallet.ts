@@ -1,10 +1,10 @@
-import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  generateKeyPair,
+  createKeyPairSignerFromBytes,
   generateKeyPairSigner,
   getBase58Encoder,
   lamports,
+  writeKeyPairSigner,
   type Rpc,
   type RequestAirdropApi,
 } from '@solana/kit';
@@ -26,34 +26,30 @@ const generateKeypair = defineCommand({
   input: z.strictObject({}),
   async run({ settings }) {
     const secret = process.env.PRIVATE_KEY;
-    const bytes = secret ? decodeSecret(secret) : await generateSecret();
+    const signer = secret ? await importSecret(secret) : await generateKeyPairSigner(true);
     try {
-      writeFileSync(settings.keypairPath, JSON.stringify([...bytes]), { flag: 'wx', mode: 0o600 });
-    } catch {
+      await writeKeyPairSigner(signer, settings.keypairPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+        throw error;
+      }
       throw invalidInput(
         `${settings.keypairPath} already exists. Move it away, or pass --keypair with a new path`
       );
     }
-    const { address } = await loadKeypair(settings.keypairPath);
-    return { address, keypair: settings.keypairPath };
+    return { address: signer.address, keypair: settings.keypairPath };
   },
 });
 
-function decodeSecret(secret: string): Uint8Array {
+async function importSecret(secret: string) {
   try {
-    return secret.trim().startsWith('[')
+    const bytes = secret.trim().startsWith('[')
       ? Uint8Array.from(JSON.parse(secret))
-      : new Uint8Array(getBase58Encoder().encode(secret.trim()));
+      : getBase58Encoder().encode(secret.trim());
+    return await createKeyPairSignerFromBytes(bytes, true);
   } catch {
     throw invalidInput('PRIVATE_KEY is not a base58 or JSON secret key');
   }
-}
-
-async function generateSecret(): Promise<Uint8Array> {
-  const { privateKey, publicKey } = await generateKeyPair(true);
-  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', privateKey));
-  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', publicKey));
-  return Uint8Array.of(...pkcs8.slice(-32), ...raw);
 }
 
 const airdropSol = defineCommand({

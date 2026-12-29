@@ -1,12 +1,12 @@
 import { getCurrentPoint, SwapMode } from '@meteora-ag/cp-amm-sdk';
 import type { Address } from '@solana/kit';
 import { z } from 'zod';
-import { toBaseUnits } from '../../core/amount';
+import { toBaseUnits, withSlippage } from '../../core/amount';
 import { defineCommand } from '../../core/command';
 import type { Context } from '../../core/context';
 import { invalidInput } from '../../core/errors';
 import { address, amount, slippageBps } from '../../core/schema';
-import { createClient, loadPool, pool, poolAccounts, toUi, withSlippage } from './shared';
+import { createClient, loadPool, pool, poolAccounts, toUi } from './shared';
 
 const swapInput = {
   pool: pool(),

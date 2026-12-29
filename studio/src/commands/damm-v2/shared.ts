@@ -1,4 +1,5 @@
 import {
+  calculateTransferFeeIncludedAmount,
   CollectFeeMode,
   CpAmm,
   getAvailableVestingLiquidity,
@@ -69,6 +70,10 @@ export async function loadPool(context: Context, poolAddress: Address): Promise<
 }
 
 export const toUi = ({ mint }: Token, amount: bigint) => toUiAmount(amount, mint.data.decimals);
+
+/** What the wallet sends for the pool to receive the amount, with the transfer fee of the mint. */
+export const paid = (amount: bigint, { mint, currentEpoch }: Token) =>
+  calculateTransferFeeIncludedAmount(amount, mint, currentEpoch).amount;
 
 const PreciseDecimal = Decimal.clone({ precision: 64 });
 const Q64 = new PreciseDecimal(2).pow(64);
@@ -208,8 +213,3 @@ export async function claimSteps(
   }
   return steps;
 }
-
-export const withSlippage = (amount: bigint, slippageBps: number) => ({
-  min: (amount * BigInt(10_000 - slippageBps)) / 10_000n,
-  max: (amount * BigInt(10_000 + slippageBps)) / 10_000n,
-});

@@ -33,7 +33,7 @@ const METADATA_PROGRAM = address('metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s');
 const MINT_SIZE = 82n;
 const CREATE_METADATA_ACCOUNT_V3 = 33;
 
-export interface MintInfo {
+interface MintInfo {
   address: Address;
   decimals: number;
   tokenProgram: Address;
@@ -59,7 +59,7 @@ export async function fetchDecimals<const Mints extends readonly Address[]>(
   return infos.map(({ decimals }) => decimals) as { [Index in keyof Mints]: number };
 }
 
-export interface CreateTokenParams {
+interface CreateTokenParams {
   mint: TransactionSigner;
   owner: TransactionSigner;
   decimals: number;

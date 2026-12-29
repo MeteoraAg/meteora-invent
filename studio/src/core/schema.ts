@@ -1,10 +1,15 @@
 import { address as toAddress, isAddress } from '@solana/kit';
+import Decimal from 'decimal.js';
 import { z } from 'zod';
 
 const DECIMAL = /^\d+(\.\d+)?$/;
 
 const decimal = (message: string) =>
-  z.union([z.string(), z.number()]).transform(String).pipe(z.string().regex(DECIMAL, message));
+  z
+    .union([z.string(), z.number()])
+    // String() writes a small number with an exponent.
+    .transform((value) => (typeof value === 'number' ? new Decimal(value).toFixed() : value))
+    .pipe(z.string().regex(DECIMAL, message));
 
 export const address = (description: string) =>
   z

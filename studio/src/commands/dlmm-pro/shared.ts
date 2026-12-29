@@ -1,5 +1,6 @@
 import {
   ACCESS_REGISTRY_PROGRAM_ADDRESS,
+  buildLiquidityShape,
   decodeLimitOrderDataFromData,
   decodePositionsFromData,
   deriveLimitOrder,
@@ -11,7 +12,10 @@ import {
   getLimitOrderDecoder,
   getPositionArrayDecoder,
   isSupportExtension,
+  LiquidityLayout,
   PoolExtension,
+  POSITION_MAX_RANGE,
+  StrategyType,
   tickUiPrice,
   type DecodedLimitOrderData,
   type DecodedPoolExtensions,
@@ -28,10 +32,11 @@ import {
   type Mint,
 } from '@solana-program/token-2022';
 import Decimal from 'decimal.js';
+import { z } from 'zod';
 import type { Context } from '../../core/context';
 import { invalidInput, notFound } from '../../core/errors';
 import { fetchAccounts } from '../../core/rpc';
-import { address } from '../../core/schema';
+import { address, integer, price } from '../../core/schema';
 
 export const pool = () => address('Pool address');
 
@@ -39,6 +44,35 @@ export const position = () =>
   address(
     'NFT mint of the position. Defaults to the only position of the wallet on the pool'
   ).optional();
+
+const STRATEGIES = {
+  spot: StrategyType.Spot,
+  curve: StrategyType.Curve,
+  'bid-ask': StrategyType.BidAsk,
+  wave: StrategyType.Wave,
+};
+
+const LAYOUTS = {
+  horizontal: LiquidityLayout.Horizontal,
+  vertical: LiquidityLayout.Vertical,
+};
+
+export const shapeInput = {
+  minPrice: price('Lower price of the range, token Y per token X. Rounds down to a usable tick'),
+  maxPrice: price('Upper price of the range. Rounds up to a usable tick'),
+  strategy: z.enum(['spot', 'curve', 'bid-ask', 'wave']).prefault('spot').meta({
+    description:
+      'spot is even, curve peaks at the current price, bid-ask at the edges, wave rises to the edges',
+  }),
+  layout: z
+    .enum(['horizontal', 'vertical'])
+    .prefault('horizontal')
+    .meta({ description: 'Stack the ranges of the shape, or place them side by side' }),
+  maxRanges: integer('Most ranges to build the shape from. Fewer cost less rent', {
+    min: 1,
+    max: POSITION_MAX_RANGE,
+  }).prefault(10),
+};
 
 /** Converts between prices in token units and the ticks a pool accepts. */
 export interface PriceGrid {
@@ -64,7 +98,7 @@ export interface Position {
   ranges: DecodedPosition[] | DecodedPositionWithReward[];
 }
 
-export interface LimitOrder {
+interface LimitOrder {
   nftMint: Address;
   address: Address;
   ticks: DecodedLimitOrderData[];
@@ -128,6 +162,28 @@ export function tickAtOrBelow(grid: PriceGrid, price: string): number {
 export function tickAtOrAbove(grid: PriceGrid, price: string): number {
   const tick = fractionalTick(grid, price).minus(TICK_TOLERANCE);
   return tick.div(grid.tickSpacing).ceil().toNumber() * grid.tickSpacing;
+}
+
+/** The ranges of a shape over the price range of the input. */
+export function buildShape(
+  { grid, state }: Pick<LoadedPool, 'grid' | 'state'>,
+  input: z.output<z.ZodObject<typeof shapeInput>>
+) {
+  const lowerTickId = tickAtOrBelow(grid, input.minPrice);
+  const upperTickId = tickAtOrAbove(grid, input.maxPrice);
+  if (upperTickId <= lowerTickId) {
+    throw invalidInput('--max-price must be above --min-price');
+  }
+  const { ranges } = buildLiquidityShape({
+    strategy: STRATEGIES[input.strategy],
+    layout: LAYOUTS[input.layout],
+    maxRanges: input.maxRanges,
+    minTickId: lowerTickId,
+    maxTickId: upperTickId - state.tickSpacing,
+    tickSpacing: state.tickSpacing,
+    currentTickId: state.tickCurrentId,
+  });
+  return ranges;
 }
 
 export const priceOfTick = ({ decimalsX, decimalsY }: PriceGrid, tickId: number): string =>

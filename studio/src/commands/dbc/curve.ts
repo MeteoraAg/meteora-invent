@@ -11,6 +11,13 @@ import {
   DammV2BaseFeeMode,
   DammV2DynamicFeeMode,
   getSqrtPriceFromPrice,
+  MAX_CREATOR_MIGRATION_FEE_PERCENTAGE,
+  MAX_CURVE_POINT,
+  MAX_FEE_BPS,
+  MAX_MIGRATED_POOL_FEE_BPS,
+  MAX_MIGRATION_FEE_PERCENTAGE,
+  MIN_FEE_BPS,
+  MIN_MIGRATED_POOL_FEE_BPS,
   MigratedCollectFeeMode,
   MigrationFeeOption,
   MigrationOption,
@@ -62,14 +69,18 @@ const curve = z.discriminatedUnion('type', [
     ...marketCaps,
     liquidityWeights: z
       .array(weight)
-      .length(16)
+      .length(MAX_CURVE_POINT)
       .meta({ description: 'Relative liquidity of the 16 segments, lowest price first' }),
   }),
   z.strictObject({
     type: z.literal('custom-prices'),
-    prices: z.array(price('Quote tokens per base token')).min(2).max(17).meta({
-      description: 'Rising prices that bound the segments, from the first price to migration',
-    }),
+    prices: z
+      .array(price('Quote tokens per base token'))
+      .min(2)
+      .max(MAX_CURVE_POINT + 1)
+      .meta({
+        description: 'Rising prices that bound the segments, from the first price to migration',
+      }),
     liquidityWeights: z
       .array(weight)
       .optional()
@@ -78,8 +89,8 @@ const curve = z.discriminatedUnion('type', [
 ]);
 
 const scheduleFields = {
-  startingFeeBps: bps('Fee at the start of the schedule', { min: 25, max: 9900 }),
-  endingFeeBps: bps('Fee at the end of the schedule', { min: 25, max: 9900 }),
+  startingFeeBps: bps('Fee at the start of the schedule', { min: MIN_FEE_BPS, max: MAX_FEE_BPS }),
+  endingFeeBps: bps('Fee at the end of the schedule', { min: MIN_FEE_BPS, max: MAX_FEE_BPS }),
   periods: integer('Number of steps the fee falls in', { min: 1 }),
   duration: integer('Slots or seconds from the activation point to the ending fee', { min: 1 }),
 };
@@ -87,7 +98,7 @@ const scheduleFields = {
 const tradingFee = z.discriminatedUnion('mode', [
   z.strictObject({
     mode: z.literal('fixed'),
-    feeBps: bps('Fee of every swap', { min: 25, max: 9900 }),
+    feeBps: bps('Fee of every swap', { min: MIN_FEE_BPS, max: MAX_FEE_BPS }),
   }),
   z.strictObject({ mode: z.enum(['linear', 'exponential']), ...scheduleFields }),
 ]);
@@ -117,7 +128,10 @@ const fees = z.strictObject({
 
 const marketCapSchedule = z.strictObject({
   mode: z.enum(['linear', 'exponential']).meta({ description: 'Shape of the fee decline' }),
-  endingFeeBps: bps('Fee once the price has risen by the multiple', { min: 10, max: 1000 }),
+  endingFeeBps: bps('Fee once the price has risen by the multiple', {
+    min: MIN_MIGRATED_POOL_FEE_BPS,
+    max: MAX_MIGRATED_POOL_FEE_BPS,
+  }),
   periods: integer('Number of price steps the fee falls in', { min: 1 }),
   priceMultiple: z
     .number()
@@ -127,7 +141,10 @@ const marketCapSchedule = z.strictObject({
 });
 
 const migratedPoolFee = z.strictObject({
-  feeBps: bps('Swap fee of the DAMM v2 pool', { min: 10, max: 1000 }).prefault(100),
+  feeBps: bps('Swap fee of the DAMM v2 pool', {
+    min: MIN_MIGRATED_POOL_FEE_BPS,
+    max: MAX_MIGRATED_POOL_FEE_BPS,
+  }).prefault(100),
   collectFeeIn: z.enum(['quote', 'output', 'compounding']).prefault('quote').meta({
     description: 'Token of the fee, or compounding to add part of it back to the liquidity',
   }),
@@ -143,10 +160,10 @@ const migratedPoolFee = z.strictObject({
 const migration = z.strictObject({
   poolFee: migratedPoolFee.prefault({}).meta({ description: 'Fee of the DAMM v2 pool' }),
   feePercentage: integer('Percentage of the raised quote tokens kept as a migration fee', {
-    max: 99,
+    max: MAX_MIGRATION_FEE_PERCENTAGE,
   }).prefault(0),
   creatorFeePercentage: integer('Share of the migration fee that goes to the pool creator', {
-    max: 100,
+    max: MAX_CREATOR_MIGRATION_FEE_PERCENTAGE,
   }).prefault(0),
 });
 

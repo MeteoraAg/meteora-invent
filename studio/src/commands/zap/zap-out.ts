@@ -1,9 +1,6 @@
-import { CpAmm, getCurrentPoint, SwapMode } from '@meteora-ag/cp-amm-sdk';
-import {
-  calculateTransferFeeExcludedAmount,
-  DlmmProClient,
-  readClock,
-} from '@meteora-ag/dlmm-pro-sdk';
+import { CpAmm, SwapMode } from '@meteora-ag/cp-amm-sdk';
+import { getBinArrayLowerUpperBinId, type BinArrayAccount } from '@meteora-ag/dlmm';
+import { DlmmProClient } from '@meteora-ag/dlmm-pro-sdk';
 import {
   filterOutCloseSplTokenAccountInstructions,
   getJupiterQuote,
@@ -14,26 +11,23 @@ import {
 import type { Account, Address, TransactionSigner } from '@solana/kit';
 import { fetchAllMint, type Mint } from '@solana-program/token-2022';
 import { z } from 'zod';
-import { toBaseUnits, toUiAmount } from '../../core/amount';
-import { defineCommand, type Command } from '../../core/command';
+import { toUiAmount, withSlippage } from '../../core/amount';
+import { defineCommand } from '../../core/command';
 import type { Context } from '../../core/context';
 import { invalidInput } from '../../core/errors';
 import { address, bps, flag, slippageBps } from '../../core/schema';
 import { NATIVE_MINT } from '../../core/token';
 import type { Step } from '../../core/transaction';
-import { positionCommands as dammCommands } from '../damm-v2/position';
-import {
-  findPosition as findDammPosition,
-  loadPool as loadDammPool,
-  loadVesting,
-  position as dammPosition,
-  withSlippage,
-} from '../damm-v2/shared';
-import { positionCommands as dlmmProPositionCommands } from '../dlmm-pro/position';
-import { loadPool as loadDlmmProPool, position as dlmmProPosition } from '../dlmm-pro/shared';
-import { positionCommands as dlmmPositionCommands } from '../dlmm/position';
-import { loadPool as loadDlmmPool, position as dlmmPosition } from '../dlmm/shared';
+import { buildRemoval as buildDammRemoval } from '../damm-v2/position';
+import { position as dammPosition } from '../damm-v2/shared';
+import { buildRemoval as buildDlmmProRemoval } from '../dlmm-pro/position';
+import { position as dlmmProPosition } from '../dlmm-pro/shared';
+import { buildRemoval as buildDlmmRemoval } from '../dlmm/position';
+import { position as dlmmPosition } from '../dlmm/shared';
 import { createZap, jupiterConfig, jupiterQuoteOptions, splitQuoteOptions, toStep } from './shared';
+
+/** The bin arrays the Zap SDK passes to the swap, so the quote reaches no further. */
+const SWAP_BIN_ARRAYS = 5;
 
 const zapOutInput = {
   pool: address('Pool address'),
@@ -67,20 +61,23 @@ interface SwapPool {
   zapOut(params: Omit<ZapOutThroughDlmmProParams, 'poolAddress'>): Promise<ZapInstructionsResponse>;
 }
 
-/** Runs a command of another product without sending, so its steps go out with the swap. */
-async function collectSteps<Result>(
-  context: Context,
-  commands: Command[],
-  name: string,
-  input: object
-) {
-  const command = commands.find((candidate) => candidate.name === name)!;
-  const steps: Step[] = [];
-  const send = async (...sent: Step[]) => {
-    steps.push(...sent);
-  };
-  const result = await command.run({ ...context, send }, command.input.parse(input));
-  return { steps, result: result as Result };
+const cannotSwapAll = () =>
+  invalidInput('The pool cannot swap all of the withdrawal. Lower --bps, or withdraw both tokens');
+
+/** The bin arrays as the withdrawal leaves them. */
+function withdrawFromBinArrays(
+  binArrays: BinArrayAccount[],
+  withdrawn: { binId: number; amountX: bigint; amountY: bigint }[]
+): BinArrayAccount[] {
+  const amounts = new Map(withdrawn.map((bin) => [bin.binId, bin]));
+  return binArrays.map(({ publicKey, account }) => {
+    const [lowerBinId] = getBinArrayLowerUpperBinId(account.index);
+    const bins = account.bins.map((bin, index) => {
+      const { amountX = 0n, amountY = 0n } = amounts.get(lowerBinId! + index) ?? {};
+      return { ...bin, amountX: bin.amountX - amountX, amountY: bin.amountY - amountY };
+    });
+    return { publicKey, account: { ...account, bins } };
+  });
 }
 
 /** Swaps what the withdrawal sends of the other tokens into the output token, then sends it all. */
@@ -192,27 +189,9 @@ const zapOutDammV2 = defineCommand({
   input: z.strictObject({ ...zapOutInput, position: dammPosition() }),
   async run(context, input) {
     const owner = await context.wallet();
-    const loadedPool = await loadDammPool(context, input.pool);
+    const { steps, loadedPool, nftMint, currentPoint, liquidityDelta, withdrawn } =
+      await buildDammRemoval(context, input);
     const { state, base, quote } = loadedPool;
-    const target = await findDammPosition(context, input.pool, owner.address, input.position);
-    const currentPoint = await getCurrentPoint(context.rpc, state.activationType);
-    const { releasable } = await loadVesting(context, target, currentPoint);
-    const liquidityDelta =
-      ((target.positionState.unlockedLiquidity + releasable) * BigInt(input.bps)) / 10_000n;
-
-    const { steps, result } = await collectSteps<{
-      position: Address;
-      withdrawnBase: string;
-      withdrawnQuote: string;
-    }>(context, dammCommands, 'damm-v2-remove-liquidity', {
-      pool: input.pool,
-      position: target.positionState.nftMint,
-      bps: input.bps,
-      slippageBps: input.slippageBps,
-      close: input.close,
-    });
-    const amountA = toBaseUnits(result.withdrawnBase, base.mint.data.decimals);
-    const amountB = toBaseUnits(result.withdrawnQuote, quote.mint.data.decimals);
     const zap = createZap(context);
 
     const zapped = await zapOut(
@@ -221,8 +200,8 @@ const zapOutDammV2 = defineCommand({
       owner,
       steps,
       [
-        { mint: base.mint, amount: amountA },
-        { mint: quote.mint, amount: amountB },
+        { mint: base.mint, amount: withdrawn.base },
+        { mint: quote.mint, amount: withdrawn.quote },
       ],
       {
         // The swap runs after the withdrawal, so it is quoted on the pool without that liquidity.
@@ -235,8 +214,8 @@ const zapOutDammV2 = defineCommand({
             poolState: {
               ...state,
               liquidity: state.liquidity - liquidityDelta,
-              tokenAAmount: state.tokenAAmount - amountA,
-              tokenBAmount: state.tokenBAmount - amountB,
+              tokenAAmount: state.tokenAAmount - withdrawn.base,
+              tokenBAmount: state.tokenBAmount - withdrawn.quote,
             },
             currentPoint,
             inputTokenInfo: tokenIn,
@@ -251,7 +230,7 @@ const zapOutDammV2 = defineCommand({
         zapOut: (params) => zap.zapOutThroughDammV2({ ...params, poolAddress: input.pool }),
       }
     );
-    return { pool: input.pool, position: result.position, ...zapped, closed: input.close };
+    return { pool: input.pool, position: nftMint, ...zapped, closed: input.close };
   },
 });
 
@@ -263,24 +242,10 @@ const zapOutDlmm = defineCommand({
   input: z.strictObject({ ...zapOutInput, position: dlmmPosition() }),
   async run(context, input) {
     const owner = await context.wallet();
-    const [dlmm, { steps, result }, { epoch }] = await Promise.all([
-      loadDlmmPool(context, input.pool),
-      collectSteps<{ position: Address; withdrawnX: string; withdrawnY: string }>(
-        context,
-        dlmmPositionCommands,
-        'dlmm-remove-liquidity',
-        { pool: input.pool, position: input.position, bps: input.bps, close: input.close }
-      ),
-      readClock(context.rpc),
-    ]);
-    const received = (mint: Account<Mint>, amount: string): Withdrawal => ({
-      mint,
-      amount: calculateTransferFeeExcludedAmount(
-        mint,
-        epoch,
-        toBaseUnits(amount, mint.data.decimals)
-      ).amount,
-    });
+    const { steps, dlmm, position, bins, amountX, amountY } = await buildDlmmRemoval(
+      context,
+      input
+    );
     const zap = createZap(context);
 
     const zapped = await zapOut(
@@ -289,19 +254,28 @@ const zapOutDlmm = defineCommand({
       owner,
       steps,
       [
-        received(dlmm.tokenX.mint, result.withdrawnX),
-        received(dlmm.tokenY.mint, result.withdrawnY),
+        { mint: dlmm.tokenX.mint, amount: amountX },
+        { mint: dlmm.tokenY.mint, amount: amountY },
       ],
       {
         async quote(inputMint, amountIn) {
           const swapForY = inputMint === dlmm.lbPair.tokenXMint;
-          const binArrays = await dlmm.getBinArrayForSwap(swapForY, 5);
-          return dlmm.swapQuote(amountIn, swapForY, input.slippageBps, binArrays).outAmount;
+          const binArrays = withdrawFromBinArrays(
+            await dlmm.getBinArrayForSwap(swapForY, SWAP_BIN_ARRAYS),
+            bins
+          );
+          try {
+            return dlmm.swapQuote(amountIn, swapForY, input.slippageBps, binArrays).outAmount;
+          } catch (error) {
+            throw (error as Error).name === 'SWAP_QUOTE_INSUFFICIENT_LIQUIDITY'
+              ? cannotSwapAll()
+              : error;
+          }
         },
         zapOut: (params) => zap.zapOutThroughDlmm({ ...params, lbPairAddress: input.pool }),
       }
     );
-    return { pool: input.pool, position: result.position, ...zapped, closed: input.close };
+    return { pool: input.pool, position, ...zapped, closed: input.close };
   },
 });
 
@@ -313,21 +287,11 @@ const zapOutDlmmPro = defineCommand({
   input: z.strictObject({ ...zapOutInput, position: dlmmProPosition() }),
   async run(context, input) {
     const owner = await context.wallet();
-    const [{ state, mintX, mintY }, { steps, result }] = await Promise.all([
-      loadDlmmProPool(context, input.pool),
-      collectSteps<{ position: Address; withdrawnX: string; withdrawnY: string }>(
-        context,
-        dlmmProPositionCommands,
-        'dlmm-pro-remove-liquidity',
-        {
-          pool: input.pool,
-          position: input.position,
-          bps: input.bps,
-          slippageBps: input.slippageBps,
-          close: input.close,
-        }
-      ),
-    ]);
+    const { steps, loadedPool, nftMint, amountX, amountY } = await buildDlmmProRemoval(
+      context,
+      input
+    );
+    const { state, mintX, mintY } = loadedPool;
     const zap = createZap(context);
 
     const zapped = await zapOut(
@@ -336,10 +300,11 @@ const zapOutDlmmPro = defineCommand({
       owner,
       steps,
       [
-        { mint: mintX, amount: toBaseUnits(result.withdrawnX, mintX.data.decimals) },
-        { mint: mintY, amount: toBaseUnits(result.withdrawnY, mintY.data.decimals) },
+        { mint: mintX, amount: amountX },
+        { mint: mintY, amount: amountY },
       ],
       {
+        // The SDK quotes the pool as it is, so a withdrawal of much of its liquidity can miss the minimum.
         async quote(inputMint, amountIn) {
           const { quote } = await new DlmmProClient(context.rpc).pool.quoteExactIn({
             pool: input.pool,
@@ -348,16 +313,14 @@ const zapOutDlmmPro = defineCommand({
             swapper: owner.address,
           });
           if (quote.amountLeft > 0n) {
-            throw invalidInput(
-              'The pool cannot swap all of the withdrawal. Lower --bps, or withdraw both tokens'
-            );
+            throw cannotSwapAll();
           }
           return quote.transferFeeExcludedOutAmount;
         },
         zapOut: (params) => zap.zapOutThroughDlmmPro({ ...params, poolAddress: input.pool }),
       }
     );
-    return { pool: input.pool, position: result.position, ...zapped, closed: input.close };
+    return { pool: input.pool, position: nftMint, ...zapped, closed: input.close };
   },
 });
 

@@ -42,6 +42,8 @@ describe('damm-v2 rewards', () => {
     const { position } = result;
     await setTimeout(2000);
     await wallet.run('damm-v2-remove-liquidity', { pool, position, close: true });
+    const open = await getPositions(wallet, pool);
+    assert.ok(open.every((item: { position: string }) => item.position !== position));
   });
 
   it('hands the reward to another funder', async () => {

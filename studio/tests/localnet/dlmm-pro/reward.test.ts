@@ -29,5 +29,9 @@ describe('dlmm-pro rewards', () => {
   it('hands the reward to another authority', async () => {
     const { wallet, pool, baseMint } = setup;
     await wallet.run('dlmm-pro-update-reward-authority', { pool, authority: baseMint });
+    await assert.rejects(
+      wallet.run('dlmm-pro-set-reward-emission', { pool, amount: '1', duration: 86_400 }),
+      /fails in simulation/
+    );
   });
 });

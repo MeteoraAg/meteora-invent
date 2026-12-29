@@ -11,6 +11,7 @@ import { toBaseUnits, toUiAmount } from '../../core/amount';
 import { defineCommand } from '../../core/command';
 import { invalidInput, notFound } from '../../core/errors';
 import { address, amount, flag, price } from '../../core/schema';
+import type { Step } from '../../core/transaction';
 import {
   binAtOrAbove,
   binAtOrBelow,
@@ -155,6 +156,7 @@ const cancelLimitOrder = defineCommand({
     if (orders.length === 0) {
       throw notFound(`${owner.address} has no such limit order on pool ${input.pool}`);
     }
+    const steps: Step[] = [];
     for (const { publicKey, limitOrderData } of orders) {
       const { instructions } = await dlmm.cancelLimitOrder({
         limitOrderPubkey: publicKey,
@@ -162,8 +164,9 @@ const cancelLimitOrder = defineCommand({
         rentReceiver: owner.address,
         binIds: limitOrderData.limitOrderBinData.flatMap((bin) => (bin.empty ? [] : [bin.binId])),
       });
-      await context.send({ label: 'Cancel limit order', instructions });
+      steps.push({ label: 'Cancel limit order', instructions });
     }
+    await context.send(...steps);
     return { pool: input.pool, cancelled: orders.map(({ publicKey }) => publicKey) };
   },
 });

@@ -18,3 +18,8 @@ export function toUiAmount(amount: bigint, decimals: number): string {
   const fraction = digits.slice(digits.length - decimals).replace(/0+$/, '');
   return fraction ? `${whole}.${fraction}` : whole;
 }
+
+export const withSlippage = (amount: bigint, slippageBps: number) => ({
+  min: (amount * BigInt(10_000 - slippageBps)) / 10_000n,
+  max: (amount * BigInt(10_000 + slippageBps)) / 10_000n,
+});

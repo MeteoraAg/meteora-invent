@@ -121,8 +121,9 @@ const cancelLimitOrder = defineCommand({
     if (orders.length === 0) {
       throw notFound(`${owner.address} has no such limit order on pool ${input.pool}`);
     }
+    const steps: Step[] = [];
     for (const { nftMint, ticks } of orders) {
-      const steps: Step[] = [];
+      const instructions = [];
       if (ticks.some(isOpen)) {
         const cancelled = await client.limitOrder.cancelLimitOrder({
           pool: input.pool,
@@ -132,7 +133,7 @@ const cancelLimitOrder = defineCommand({
           tokenXMint: state.tokenXMint,
           tokenYMint: state.tokenYMint,
         });
-        steps.push({ label: 'Cancel limit order', instructions: cancelled.instructions });
+        instructions.push(...cancelled.instructions);
       }
       const closed = await client.limitOrder.closeLimitOrder({
         pool: input.pool,
@@ -140,13 +141,10 @@ const cancelLimitOrder = defineCommand({
         owner,
         rentReceiver: owner.address,
       });
-      steps.push({
-        label: 'Close limit order',
-        instructions: closed.instructions,
-        dependsOnPrevious: steps.length > 0,
-      });
-      await context.send(...steps);
+      instructions.push(...closed.instructions);
+      steps.push({ label: 'Cancel limit order', instructions });
     }
+    await context.send(...steps);
     return { pool: input.pool, cancelled: orders.map(({ nftMint }) => nftMint) };
   },
 });

@@ -52,6 +52,8 @@ describe('dlmm positions', () => {
     assert.equal(result.claimed[0].feeY, earned.feeY);
     const [claimed] = await positions();
     assert.equal(claimed.feeY, '0');
+    const again = await wallet.run('dlmm-claim-fees', { pool });
+    assert.deepEqual(again.transactions, []);
   });
 
   it('widens and narrows the range', async () => {

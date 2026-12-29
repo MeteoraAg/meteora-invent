@@ -12,6 +12,7 @@ import {
   getSqrtPriceFromTickId,
   isSupportExtension,
   MAX_OBSERVATION_LENGTH,
+  MAX_TICK_SPACING,
   openActivationParameters,
   PoolExtension,
   timeBasedActivationParameters,
@@ -102,7 +103,10 @@ const activation = z.strictObject({
 });
 
 const parameters = z.strictObject({
-  tickSpacing: integer('Ticks between usable ticks. One tick is 0.01%', { min: 1, max: 256 }),
+  tickSpacing: integer('Ticks between usable ticks. One tick is 0.01%', {
+    min: 1,
+    max: MAX_TICK_SPACING,
+  }),
   baseFee,
   dynamicFee: flag('Add a fee that rises with volatility, up to 20% of the base fee'),
   collectFeeIn: z
@@ -236,6 +240,12 @@ const createPool = defineCommand({
 
     if (type !== 'launch' && configIndex === undefined) {
       throw invalidInput(`--config-index is required for a ${type} pool`);
+    }
+    if (type === 'launch' && configIndex !== undefined) {
+      throw invalidInput('--config-index needs --type static or dynamic');
+    }
+    if (type === 'static' && parameters) {
+      throw invalidInput('parameters needs --type launch or dynamic');
     }
     if (type !== 'static' && !parameters) {
       throw invalidInput(`parameters is required for a ${type} pool`);

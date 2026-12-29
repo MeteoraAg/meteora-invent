@@ -27,6 +27,9 @@ describe('dlmm-pro pools', () => {
       configIndex: 0,
     });
     assert.notEqual(result.pool, pool);
+    const { result: created } = await wallet.run('dlmm-pro-get-pool', { pool: result.pool });
+    assert.equal(created.creator, wallet.address);
+    assert.equal(Number(created.price), 1);
   });
 
   it('moves the price of an empty pool', async () => {

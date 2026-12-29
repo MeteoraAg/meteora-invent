@@ -14,11 +14,12 @@ import {
 } from '@meteora-ag/zap-sdk';
 import { generateKeyPairSigner, type Address, type TransactionSigner } from '@solana/kit';
 import { z } from 'zod';
-import { toUiAmount } from '../../core/amount';
+import { toUiAmount, withSlippage } from '../../core/amount';
 import { defineCommand } from '../../core/command';
 import type { Context } from '../../core/context';
+import { invalidInput } from '../../core/errors';
 import { address } from '../../core/schema';
-import { findPosition, loadPool, toUi, withSlippage, type LoadedPool } from '../damm-v2/shared';
+import { findPosition, loadPool, toUi, type LoadedPool } from '../damm-v2/shared';
 import {
   createZap,
   jupiterConfig,
@@ -247,11 +248,17 @@ async function planIndirect(
       )
     )
   );
+  // With one route the zap swaps into that token, and the pool swaps the rest.
+  if (!jupiterQuoteToA && !jupiterQuoteToB) {
+    throw invalidInput(
+      `Jupiter has no route from ${input.inputMint} to ${tokenAMint} or ${tokenBMint}. Pick a token of the pool`
+    );
+  }
   const params = (await createZap(context).getZapInDammV2IndirectPoolParams({
     ...common,
     amountIn,
-    jupiterQuoteToA: jupiterQuoteToA!,
-    jupiterQuoteToB: jupiterQuoteToB!,
+    jupiterQuoteToA: jupiterQuoteToA ?? null,
+    jupiterQuoteToB: jupiterQuoteToB ?? null,
     jupiterQuoteOptions: splitQuoteOptions,
   }))!;
   const deposit = await simulateDeposit(

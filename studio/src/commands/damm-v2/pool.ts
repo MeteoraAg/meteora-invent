@@ -1,7 +1,6 @@
 import {
   ActivationType,
   BaseFeeMode,
-  calculateTransferFeeIncludedAmount,
   CollectFeeMode,
   CpAmm,
   deriveConfigAddress,
@@ -42,6 +41,7 @@ import {
   fetchTokens,
   liquidityAmounts,
   loadPool,
+  paid,
   pool,
   priceOf,
   sqrtPriceOf,
@@ -194,12 +194,18 @@ async function loadSettings(
   quote: Token
 ): Promise<PoolSettings> {
   if (type === 'config') {
+    if (parameters) {
+      throw invalidInput('parameters needs --type custom');
+    }
     if (configIndex === undefined) {
       throw invalidInput('--config-index is required for a config pool');
     }
     const config = await deriveConfigAddress(BigInt(configIndex));
     const { collectFeeMode, sqrtMinPrice, sqrtMaxPrice } = await client.fetchConfigState(config);
     return { collectFeeMode, sqrtMinPrice, sqrtMaxPrice, source: { config } };
+  }
+  if (configIndex !== undefined) {
+    throw invalidInput('--config-index needs --type config');
   }
   if (!parameters) {
     throw invalidInput('parameters is required for a custom pool');
@@ -280,8 +286,6 @@ function planDeposit(
     initSqrtPrice,
     liquidityDelta
   );
-  const paid = (value: bigint, { mint, currentEpoch }: Token) =>
-    calculateTransferFeeIncludedAmount(value, mint, currentEpoch).amount;
   return {
     liquidityDelta,
     tokenAAmount: paid(required.tokenAAmount, base),

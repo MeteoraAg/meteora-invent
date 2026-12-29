@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { invalidInput } from './errors';
 import type { GlobalFlags } from './input';
 
-export const STUDIO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const STUDIO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 const CLUSTER_URLS: Record<string, string> = {
   mainnet: 'https://api.mainnet-beta.solana.com',

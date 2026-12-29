@@ -1,7 +1,6 @@
 import {
   ActivationType,
   calculateTransferFeeExcludedAmount,
-  calculateTransferFeeIncludedAmount,
   derivePositionAddress,
   derivePositionNftAccount,
   encodeDelegatePermissions,
@@ -20,7 +19,7 @@ import {
   TOKEN_2022_PROGRAM_ADDRESS,
 } from '@solana-program/token-2022';
 import { z } from 'zod';
-import { toBaseUnits, toUiAmount } from '../../core/amount';
+import { toBaseUnits, toUiAmount, withSlippage } from '../../core/amount';
 import { defineCommand } from '../../core/command';
 import type { Context } from '../../core/context';
 import { invalidInput, notFound } from '../../core/errors';
@@ -35,12 +34,12 @@ import {
   liquidityAmounts,
   loadPool,
   loadVesting,
+  paid,
   pool,
   poolAccounts,
   position,
   priceOf,
   toUi,
-  withSlippage,
   type LoadedPool,
   type Position,
   type Token,
@@ -79,8 +78,6 @@ function quoteDeposit(context: Context, loadedPool: LoadedPool, input: Deposit) 
     liquidity: state.liquidity,
   });
   const required = liquidityAmounts(state, liquidityDelta, Rounding.Up);
-  const paid = (value: bigint, { mint, currentEpoch }: Token) =>
-    calculateTransferFeeIncludedAmount(value, mint, currentEpoch).amount;
   const baseAmount = paid(required.base, base);
   const quoteAmount = paid(required.quote, quote);
   const maxAmountTokenA = withSlippage(baseAmount, input.slippageBps).max;
@@ -145,85 +142,103 @@ const addLiquidity = defineCommand({
   },
 });
 
+const removalInput = {
+  pool: pool(),
+  position: position(),
+  bps: bps('Share of the unlocked liquidity to withdraw', { min: 1 }).prefault(10_000),
+  slippageBps: slippageBps(),
+  close: flag('Also claim the fees and rewards, then close the position. Needs a bps of 10000'),
+};
+
 const removeLiquidity = defineCommand({
   name: 'damm-v2-remove-liquidity',
   product: 'damm-v2',
   access: 'write',
   summary: 'Withdraw a share of the unlocked liquidity of a position, and optionally close it',
-  input: z.strictObject({
-    pool: pool(),
-    position: position(),
-    bps: bps('Share of the unlocked liquidity to withdraw', { min: 1 }).prefault(10_000),
-    slippageBps: slippageBps(),
-    close: flag('Also claim the fees and rewards, then close the position. Needs a bps of 10000'),
-  }),
+  input: z.strictObject(removalInput),
   async run(context, input) {
-    if (input.close && input.bps !== 10_000) {
-      throw invalidInput('--close needs a --bps of 10000');
-    }
-    const client = createClient(context);
-    const owner = await context.wallet();
-    const loadedPool = await loadPool(context, input.pool);
-    const { state, base, quote } = loadedPool;
-    const target = await findPosition(context, input.pool, owner.address, input.position);
-    const { positionState } = target;
-    const currentPoint = await getCurrentPoint(context.rpc, state.activationType);
-    const { vestings, releasable } = await loadVesting(context, target, currentPoint);
-    const unlocked = positionState.unlockedLiquidity + releasable;
-    const liquidityDelta = (unlocked * BigInt(input.bps)) / 10_000n;
-    if (input.close && positionLiquidity(positionState) !== unlocked) {
-      throw invalidInput('The position still has locked liquidity, so it cannot be closed');
-    }
-    if (liquidityDelta === 0n && !input.close) {
-      throw invalidInput('The position has no unlocked liquidity to withdraw');
-    }
-
-    const steps: Step[] = [];
-    let withdrawn = { base: 0n, quote: 0n };
-    if (liquidityDelta > 0n) {
-      const { outAmountA, outAmountB } = client.getWithdrawQuote({
-        liquidityDelta,
-        minSqrtPrice: state.sqrtMinPrice,
-        maxSqrtPrice: state.sqrtMaxPrice,
-        sqrtPrice: state.sqrtPrice,
-        tokenATokenInfo: base,
-        tokenBTokenInfo: quote,
-        collectFeeMode: state.collectFeeMode,
-        tokenAAmount: state.tokenAAmount,
-        tokenBAmount: state.tokenBAmount,
-        liquidity: state.liquidity,
-      });
-      withdrawn = { base: outAmountA, quote: outAmountB };
-      const { instructions } = await client.removeLiquidity({
-        ...poolAccounts(loadedPool),
-        owner,
-        pool: input.pool,
-        position: target.position,
-        positionNftAccount: target.positionNftAccount,
-        liquidityDelta,
-        tokenAAmountThreshold: withSlippage(outAmountA, input.slippageBps).min,
-        tokenBAmountThreshold: withSlippage(outAmountB, input.slippageBps).min,
-        vestings,
-        currentPoint,
-      });
-      steps.push({ label: 'Remove liquidity', instructions });
-    }
-    if (input.close) {
-      steps.push(...(await claimSteps(context, loadedPool, target, owner)), {
-        ...(await closeStep(context, input.pool, target, owner)),
-        dependsOnPrevious: steps.length > 0,
-      });
-    }
+    const { steps, loadedPool, nftMint, withdrawn } = await buildRemoval(context, input);
     await context.send(...steps);
     return {
-      position: positionState.nftMint,
+      position: nftMint,
       pool: input.pool,
-      withdrawnBase: toUi(base, withdrawn.base),
-      withdrawnQuote: toUi(quote, withdrawn.quote),
+      withdrawnBase: toUi(loadedPool.base, withdrawn.base),
+      withdrawnQuote: toUi(loadedPool.quote, withdrawn.quote),
       closed: input.close,
     };
   },
 });
+
+/** The steps of a withdrawal, and what they send to the wallet without the claims of a close. */
+export async function buildRemoval(
+  context: Context,
+  input: z.output<z.ZodObject<typeof removalInput>>
+) {
+  if (input.close && input.bps !== 10_000) {
+    throw invalidInput('--close needs a --bps of 10000');
+  }
+  const client = createClient(context);
+  const owner = await context.wallet();
+  const loadedPool = await loadPool(context, input.pool);
+  const { state, base, quote } = loadedPool;
+  const target = await findPosition(context, input.pool, owner.address, input.position);
+  const { positionState } = target;
+  const currentPoint = await getCurrentPoint(context.rpc, state.activationType);
+  const { vestings, releasable } = await loadVesting(context, target, currentPoint);
+  const unlocked = positionState.unlockedLiquidity + releasable;
+  const liquidityDelta = (unlocked * BigInt(input.bps)) / 10_000n;
+  if (input.close && positionLiquidity(positionState) !== unlocked) {
+    throw invalidInput('The position still has locked liquidity, so it cannot be closed');
+  }
+  if (liquidityDelta === 0n && !input.close) {
+    throw invalidInput('The position has no unlocked liquidity to withdraw');
+  }
+
+  const steps: Step[] = [];
+  let withdrawn = { base: 0n, quote: 0n };
+  if (liquidityDelta > 0n) {
+    const { outAmountA, outAmountB } = client.getWithdrawQuote({
+      liquidityDelta,
+      minSqrtPrice: state.sqrtMinPrice,
+      maxSqrtPrice: state.sqrtMaxPrice,
+      sqrtPrice: state.sqrtPrice,
+      tokenATokenInfo: base,
+      tokenBTokenInfo: quote,
+      collectFeeMode: state.collectFeeMode,
+      tokenAAmount: state.tokenAAmount,
+      tokenBAmount: state.tokenBAmount,
+      liquidity: state.liquidity,
+    });
+    withdrawn = { base: outAmountA, quote: outAmountB };
+    const { instructions } = await client.removeLiquidity({
+      ...poolAccounts(loadedPool),
+      owner,
+      pool: input.pool,
+      position: target.position,
+      positionNftAccount: target.positionNftAccount,
+      liquidityDelta,
+      tokenAAmountThreshold: withSlippage(outAmountA, input.slippageBps).min,
+      tokenBAmountThreshold: withSlippage(outAmountB, input.slippageBps).min,
+      vestings,
+      currentPoint,
+    });
+    steps.push({ label: 'Remove liquidity', instructions });
+  }
+  if (input.close) {
+    steps.push(...(await claimSteps(context, loadedPool, target, owner)), {
+      ...(await closeStep(context, input.pool, target, owner)),
+      dependsOnPrevious: steps.length > 0,
+    });
+  }
+  return {
+    steps,
+    loadedPool,
+    nftMint: positionState.nftMint,
+    currentPoint,
+    liquidityDelta,
+    withdrawn,
+  };
+}
 
 async function closeStep(
   context: Context,
@@ -285,9 +300,11 @@ const claimFees = defineCommand({
       throw notFound(`${owner.address} has no position on pool ${input.pool}`);
     }
     const unclaimed = await unclaimedAmounts(context, loadedPool, targets);
+    const steps: Step[] = [];
     for (const target of targets) {
-      await context.send(...(await claimSteps(context, loadedPool, target, owner)));
+      steps.push(...(await claimSteps(context, loadedPool, target, owner)));
     }
+    await context.send(...steps);
     return targets.map(({ positionState }, index) => ({
       position: positionState.nftMint,
       ...unclaimed[index],

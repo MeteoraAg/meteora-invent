@@ -1,4 +1,4 @@
-import { getCurrentPoint } from '@meteora-ag/cp-amm-sdk';
+import { getCurrentPoint, U16_MAX } from '@meteora-ag/cp-amm-sdk';
 import { generateKeyPairSigner } from '@solana/kit';
 import { z } from 'zod';
 import { defineCommand } from '../../core/command';
@@ -20,7 +20,7 @@ const vesting = z.strictObject({
   cliffUnlockBps: bps('Share released at the cliff'),
   bpsPerPeriod: bps('Share released after each period'),
   periodFrequency: point('Slots or seconds per period'),
-  numberOfPeriod: integer('Number of periods', { max: 65_535 }),
+  numberOfPeriod: integer('Number of periods', { max: U16_MAX }),
 });
 
 /** Splits the liquidity into the schedule, leaving the remainder of the division to the cliff. */

@@ -27,7 +27,7 @@ export async function uploadToIrys(
   return `${GATEWAY_URL}/${id}`;
 }
 
-export async function signDataItem(
+async function signDataItem(
   signer: KeyPairSigner,
   data: Uint8Array,
   contentType: string

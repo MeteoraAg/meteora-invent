@@ -91,10 +91,11 @@ describe('zap on DLMM', () => {
     // The swap of a rebalance needs liquidity other than that of the position it moves.
     await openPosition('10000', '1.05', '1.15');
     const narrow = await openPosition('100', '1.08', '1.12');
-    await other.wallet.run('zap-rebalance-dlmm-position', {
-      pool: result.pool,
-      position: narrow.result.positions[0],
-    });
+    const position = narrow.result.positions[0];
+    await other.wallet.run('zap-rebalance-dlmm-position', { pool: result.pool, position });
+    const { result: held } = await other.wallet.run('dlmm-get-positions', { pool: result.pool });
+    const moved = held.positions.find((item: { position: string }) => item.position === position);
+    assert.equal(moved.inRange, true);
   });
 
   it('withdraws a share into one token', async () => {
@@ -115,5 +116,37 @@ describe('zap on DLMM', () => {
       close: true,
     });
     assert.equal(await getPosition(position), undefined);
+  });
+
+  it('quotes the swap on the liquidity that the withdrawal leaves', async () => {
+    const { wallet, baseMint, quoteMint } = await createTokens();
+    const created = await wallet.run('dlmm-create-pool', {
+      baseMint,
+      quoteMint,
+      initialPrice: '1',
+      type: 'launch',
+      binStep: 25,
+      baseFeeBps: 100,
+    });
+    const { pool } = created.result;
+    const opened = await wallet.run('dlmm-open-position', {
+      pool,
+      minPrice: '0.7',
+      maxPrice: '1.4',
+      amountX: '100000',
+      amountY: '100000',
+    });
+    const zapOut = (bps: number) =>
+      wallet.run('zap-out-dlmm', {
+        pool,
+        position: opened.result.positions[0],
+        bps,
+        outputMint: quoteMint,
+      });
+
+    const { result, transactions } = await zapOut(2000);
+    const received = Number(transactions[0]!.balanceChanges![quoteMint]);
+    assert.ok(Math.abs(received - Number(result.quotedAmountOut)) < 0.01);
+    await assert.rejects(zapOut(7000), /cannot swap all of the withdrawal/);
   });
 });

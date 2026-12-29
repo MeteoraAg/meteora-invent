@@ -1,15 +1,18 @@
 import DLMM, {
   buildLiquidityStrategyParameters,
+  calculateTransferFeeExcludedAmount,
   DEFAULT_ADDRESS,
   getLiquidityStrategyParameterBuilder,
   StrategyType,
   toAmountIntoBins,
   type LbPosition,
+  type TokenReserve,
 } from '@meteora-ag/dlmm';
 import { generateKeyPairSigner, type TransactionSigner } from '@solana/kit';
 import { z } from 'zod';
 import { toBaseUnits, toUiAmount } from '../../core/amount';
 import { defineCommand } from '../../core/command';
+import type { Context } from '../../core/context';
 import { invalidInput } from '../../core/errors';
 import { address, amount, bps, flag } from '../../core/schema';
 import type { Step } from '../../core/transaction';
@@ -228,76 +231,101 @@ const withdraw = (
     shouldClaimAndClose: close,
   });
 
+const removalInput = {
+  pool: pool(),
+  position: position(),
+  bps: bps('Share of the liquidity to withdraw', { min: 1 }).prefault(10_000),
+  minPrice: rangePrice('Lower').optional(),
+  maxPrice: rangePrice('Upper').optional(),
+  close: flag('Also claim the fees and rewards, then close the position. Needs the whole of it'),
+};
+
 const removeLiquidity = defineCommand({
   name: 'dlmm-remove-liquidity',
   product: 'dlmm',
   access: 'write',
   summary: 'Withdraw a share of the liquidity of a position, and optionally close it',
-  input: z.strictObject({
-    pool: pool(),
-    position: position(),
-    bps: bps('Share of the liquidity to withdraw', { min: 1 }).prefault(10_000),
-    minPrice: rangePrice('Lower').optional(),
-    maxPrice: rangePrice('Upper').optional(),
-    close: flag('Also claim the fees and rewards, then close the position. Needs the whole of it'),
-  }),
+  input: z.strictObject(removalInput),
   async run(context, input) {
-    const partial =
-      input.bps !== 10_000 || input.minPrice !== undefined || input.maxPrice !== undefined;
-    if (input.close && partial) {
-      throw invalidInput(
-        '--close withdraws everything, so drop --bps, --min-price and --max-price'
-      );
-    }
-    const owner = await context.wallet();
-    const dlmm = await loadPool(context, input.pool);
-    const target = await findPosition(dlmm, owner.address, input.position);
-    const { positionData } = target;
-    const grid = priceGrid(dlmm);
-    const range = {
-      minBinId: input.minPrice
-        ? Math.max(binAtOrBelow(grid, input.minPrice), positionData.lowerBinId)
-        : positionData.lowerBinId,
-      maxBinId: input.maxPrice
-        ? Math.min(binAtOrAbove(grid, input.maxPrice), positionData.upperBinId)
-        : positionData.upperBinId,
-    };
-    const bins = positionData.positionBinData.filter(
-      (bin) =>
-        bin.binId >= range.minBinId && bin.binId <= range.maxBinId && bin.positionLiquidity !== '0'
-    );
-    if (bins.length === 0) {
-      throw invalidInput(
-        input.close
-          ? 'The position holds no liquidity. Close it with dlmm-close-position'
-          : 'The position holds no liquidity in this range'
-      );
-    }
-
-    const chunks = await withdraw(dlmm, owner, target, range, input.bps, input.close);
-    await context.send(...toSteps('Remove liquidity', chunks));
-
-    const share = (amounts: string[], decimals: number) =>
-      toUiAmount(
-        (amounts.reduce((total, value) => total + wholeUnits(value), 0n) * BigInt(input.bps)) /
-          10_000n,
-        decimals
-      );
+    const { steps, dlmm, position, amountX, amountY } = await buildRemoval(context, input);
+    await context.send(...steps);
     return {
       pool: input.pool,
-      position: target.publicKey,
-      withdrawnX: share(
-        bins.map((bin) => bin.positionXAmount),
-        grid.decimalsX
-      ),
-      withdrawnY: share(
-        bins.map((bin) => bin.positionYAmount),
-        grid.decimalsY
-      ),
+      position,
+      withdrawnX: toUiAmount(amountX, dlmm.tokenX.mint.data.decimals),
+      withdrawnY: toUiAmount(amountY, dlmm.tokenY.mint.data.decimals),
       closed: input.close,
     };
   },
 });
+
+/**
+ * The steps of a withdrawal, what they take from each bin, and what they send to the wallet without
+ * the claims of a close.
+ */
+export async function buildRemoval(
+  context: Context,
+  input: z.output<z.ZodObject<typeof removalInput>>
+) {
+  const partial =
+    input.bps !== 10_000 || input.minPrice !== undefined || input.maxPrice !== undefined;
+  if (input.close && partial) {
+    throw invalidInput('--close withdraws everything, so drop --bps, --min-price and --max-price');
+  }
+  const owner = await context.wallet();
+  const dlmm = await loadPool(context, input.pool);
+  const target = await findPosition(dlmm, owner.address, input.position);
+  const { lowerBinId, upperBinId, positionBinData } = target.positionData;
+  const grid = priceGrid(dlmm);
+  const range = {
+    minBinId: input.minPrice
+      ? Math.max(binAtOrBelow(grid, input.minPrice), lowerBinId)
+      : lowerBinId,
+    maxBinId: input.maxPrice
+      ? Math.min(binAtOrAbove(grid, input.maxPrice), upperBinId)
+      : upperBinId,
+  };
+  const share = (amount: string) => (wholeUnits(amount) * BigInt(input.bps)) / 10_000n;
+  const bins = positionBinData
+    .filter(
+      (bin) =>
+        bin.binId >= range.minBinId && bin.binId <= range.maxBinId && bin.positionLiquidity !== '0'
+    )
+    .map(({ binId, positionXAmount, positionYAmount }) => ({
+      binId,
+      amountX: share(positionXAmount),
+      amountY: share(positionYAmount),
+    }));
+  if (bins.length === 0) {
+    throw invalidInput(
+      input.close
+        ? 'The position holds no liquidity. Close it with dlmm-close-position'
+        : 'The position holds no liquidity in this range'
+    );
+  }
+
+  const chunks = await withdraw(dlmm, owner, target, range, input.bps, input.close);
+  const received = ({ mint }: TokenReserve, amounts: bigint[]) =>
+    calculateTransferFeeExcludedAmount(
+      amounts.reduce((total, amount) => total + amount, 0n),
+      mint,
+      dlmm.clock.epoch
+    ).amount;
+  return {
+    steps: toSteps('Remove liquidity', chunks),
+    dlmm,
+    position: target.publicKey,
+    bins,
+    amountX: received(
+      dlmm.tokenX,
+      bins.map(({ amountX }) => amountX)
+    ),
+    amountY: received(
+      dlmm.tokenY,
+      bins.map(({ amountY }) => amountY)
+    ),
+  };
+}
 
 const closePosition = defineCommand({
   name: 'dlmm-close-position',
@@ -367,12 +395,15 @@ const claimFees = defineCommand({
     const targets = input.position
       ? [await findPosition(dlmm, owner.address, input.position)]
       : await findPositions(dlmm, owner.address);
-    const claimed = [];
-    for (const target of targets.filter(hasClaimable)) {
-      const chunks = await dlmm.claimAllRewards({ owner, positions: [target] });
+    const positions = targets.filter(hasClaimable);
+    if (positions.length > 0) {
+      const chunks = await dlmm.claimAllRewards({ owner, positions });
       await context.send(...toSteps('Claim fees and rewards', chunks));
-      claimed.push({ position: target.publicKey, ...claimable(dlmm, target) });
     }
+    const claimed = positions.map((target) => ({
+      position: target.publicKey,
+      ...claimable(dlmm, target),
+    }));
     return { pool: input.pool, claimed };
   },
 });

@@ -18,7 +18,7 @@ export const role = () =>
     description: 'partner is the fee claimer of the pool config, creator the creator of the pool',
   });
 
-export type Role = 'partner' | 'creator';
+type Role = 'partner' | 'creator';
 
 export interface LoadedPool {
   address: Address;

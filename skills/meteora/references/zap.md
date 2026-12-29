@@ -157,9 +157,9 @@ Read the other signatures in `node_modules/@meteora-ag/zap-sdk/dist`.
 
 ## Errors
 
-| Message                                                        | Cause and what to do                                                                     |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `ExceededSlippage` on a zap                                    | The price moved, or the pool is thin for this amount. Raise `slippageBps` or send less.  |
-| `BitmapExtensionAccountIsNotProvided` on a rebalance           | The pool has no liquidity besides that of the position. Its swap needs some.             |
-| `No Jupiter or DAMM v2 quote` or `Failed to get Jupiter quote` | The DAMM v2 pool cannot swap that way at its price. Try its other token or another pool. |
-| `AccountOwnedByWrongProgram` on `bin_array`, in your own code  | Initialize the bin arrays as described above.                                            |
+| Message                                                        | Cause and what to do                                                                                                                                                                                                               |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ExceededSlippage` on a zap                                    | The price moved, or the pool is thin for this amount. Raise `slippageBps` or send less. `zap-out-dlmm-pro` quotes the pool before the withdrawal, so for a position that holds much of its liquidity, withdraw first and then swap |
+| `BitmapExtensionAccountIsNotProvided` on a rebalance           | The pool has no liquidity besides that of the position. Its swap needs some.                                                                                                                                                       |
+| `No Jupiter or DAMM v2 quote` or `Failed to get Jupiter quote` | The DAMM v2 pool cannot swap that way at its price. Try its other token or another pool.                                                                                                                                           |
+| `AccountOwnedByWrongProgram` on `bin_array`, in your own code  | Initialize the bin arrays as described above.                                                                                                                                                                                      |

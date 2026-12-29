@@ -1,22 +1,18 @@
 import {
   ActivationType,
   amountsFromShape,
-  buildLiquidityShape,
   calculateTransferFeeExcludedAmount,
   DEFAULT_ADDRESS,
   encodeAddLiquidityByWeight,
   getAmountsFromLiquidity,
   liquidityBitmap,
-  LiquidityLayout,
   MAX_BASIS_POINT,
   MAX_LIQUIDITY_WEIGHT,
   multiplierFromAmounts,
-  POSITION_MAX_RANGE,
   PositionDelegatePermission,
   positionDelegatePermissionMask,
   positionTotalLiquidity,
   readClock,
-  StrategyType,
   type DecodedPosition,
   type DecodedPositionWithReward,
   type PositionVesting,
@@ -28,11 +24,12 @@ import { toBaseUnits, toUiAmount } from '../../core/amount';
 import { defineCommand } from '../../core/command';
 import type { Context } from '../../core/context';
 import { invalidInput, notFound } from '../../core/errors';
-import { address, amount, bps, flag, integer, point, price, slippageBps } from '../../core/schema';
+import { address, amount, bps, flag, integer, point, slippageBps } from '../../core/schema';
 import { fetchDecimals } from '../../core/token';
 import type { Step } from '../../core/transaction';
 import {
   approveNftDelegate,
+  buildShape,
   createClient,
   findPosition,
   findPositions,
@@ -41,42 +38,16 @@ import {
   position,
   priceOfSqrtPrice,
   priceOfTick,
-  tickAtOrAbove,
-  tickAtOrBelow,
+  shapeInput,
   type LoadedPool,
   type Position,
 } from './shared';
-
-const STRATEGIES = {
-  spot: StrategyType.Spot,
-  curve: StrategyType.Curve,
-  'bid-ask': StrategyType.BidAsk,
-  wave: StrategyType.Wave,
-};
-
-const LAYOUTS = {
-  horizontal: LiquidityLayout.Horizontal,
-  vertical: LiquidityLayout.Vertical,
-};
 
 const depositInput = {
   pool: pool(),
   amountX: amount('Most token X to deposit').prefault('0'),
   amountY: amount('Most token Y to deposit').prefault('0'),
-  minPrice: price('Lower price of the range, token Y per token X. Rounds down to a usable tick'),
-  maxPrice: price('Upper price of the range. Rounds up to a usable tick'),
-  strategy: z.enum(['spot', 'curve', 'bid-ask', 'wave']).prefault('spot').meta({
-    description:
-      'spot is even, curve peaks at the current price, bid-ask at the edges, wave rises to the edges',
-  }),
-  layout: z
-    .enum(['horizontal', 'vertical'])
-    .prefault('horizontal')
-    .meta({ description: 'Stack the ranges of the shape, or place them side by side' }),
-  maxRanges: integer('Most ranges to build the shape from. Fewer cost less rent', {
-    min: 1,
-    max: POSITION_MAX_RANGE,
-  }).prefault(10),
+  ...shapeInput,
 };
 
 type Deposit = z.output<z.ZodObject<typeof depositInput>>;
@@ -192,95 +163,106 @@ const addLiquidity = defineCommand({
 
 const MAX_WEIGHT = BigInt(MAX_LIQUIDITY_WEIGHT);
 
+const removalInput = {
+  pool: pool(),
+  position: position(),
+  bps: bps('Share of the unlocked liquidity to withdraw', { min: 1 }).prefault(10_000),
+  slippageBps: slippageBps(),
+  close: flag('Also claim the fees and rewards, then close the position. Needs a bps of 10000'),
+};
+
 const removeLiquidity = defineCommand({
   name: 'dlmm-pro-remove-liquidity',
   product: 'dlmm-pro',
   access: 'write',
   summary: 'Withdraw a share of the unlocked liquidity of a position, and optionally close it',
-  input: z.strictObject({
-    pool: pool(),
-    position: position(),
-    bps: bps('Share of the unlocked liquidity to withdraw', { min: 1 }).prefault(10_000),
-    slippageBps: slippageBps(),
-    close: flag('Also claim the fees and rewards, then close the position. Needs a bps of 10000'),
-  }),
+  input: z.strictObject(removalInput),
   async run(context, input) {
-    if (input.close && input.bps !== 10_000) {
-      throw invalidInput('--close needs a --bps of 10000');
-    }
-    const client = createClient(context);
-    const owner = await context.wallet();
-    const loadedPool = await loadPool(context, input.pool);
-    const { state, mintX, mintY } = loadedPool;
-    const target = await findPosition(context, loadedPool, owner.address, input.position);
-    const tickRanges = target.ranges.map(toTickRange);
-    const accounts = positionAccounts(loadedPool, owner, target.nftMint);
-
-    const clock = await readClock(context.rpc);
-    const now = state.activationType === ActivationType.Slot ? clock.slot : clock.timestamp;
-    const unlocked = target.ranges.map((range) => unlockedLiquidity(target.vesting, range, now));
-    const withdrawals = target.ranges.map((range, index) =>
-      getAmountsFromLiquidity({
-        ...toTickRange(range),
-        tickCurrentId: state.tickCurrentId,
-        currentSqrtPrice: state.sqrtPrice,
-        liquidity: -(unlocked[index]! * BigInt(input.bps)) / BPS,
-      })
-    );
-    const amountX = calculateTransferFeeExcludedAmount(
-      mintX,
-      clock.epoch,
-      sum(withdrawals.map((withdrawal) => withdrawal.amountX))
-    ).amount;
-    const amountY = calculateTransferFeeExcludedAmount(
-      mintY,
-      clock.epoch,
-      sum(withdrawals.map((withdrawal) => withdrawal.amountY))
-    ).amount;
-
-    const steps: Step[] = [];
-    if (unlocked.some((liquidity) => liquidity > 0n)) {
-      const kept = BigInt(10_000 - input.slippageBps);
-      const { instructions } = await client.position.removeLiquidityByBps({
-        ...accounts,
-        tickRanges,
-        parameters: {
-          minAmountX: (amountX * kept) / BPS,
-          minAmountY: (amountY * kept) / BPS,
-          expectedLayoutVersion: target.layoutVersion,
-          bps: input.bps,
-          bitmap: null,
-        },
-      });
-      steps.push({ label: 'Remove liquidity', instructions });
-    }
-    if (input.close) {
-      const closed = await client.position.closePosition({
-        pool: input.pool,
-        owner,
-        nftMint: target.nftMint,
-        rentReceiver: owner.address,
-        tickRanges,
-      });
-      steps.push(...(await claimSteps(context, loadedPool, target, owner)), {
-        label: 'Close position',
-        instructions: closed.instructions,
-        dependsOnPrevious: true,
-      });
-    }
-    if (steps.length === 0) {
-      throw invalidInput('The position has no unlocked liquidity to withdraw');
-    }
+    const { steps, loadedPool, nftMint, amountX, amountY } = await buildRemoval(context, input);
     await context.send(...steps);
     return {
-      position: target.nftMint,
+      position: nftMint,
       pool: input.pool,
-      withdrawnX: toUiAmount(amountX, mintX.data.decimals),
-      withdrawnY: toUiAmount(amountY, mintY.data.decimals),
+      withdrawnX: toUiAmount(amountX, loadedPool.mintX.data.decimals),
+      withdrawnY: toUiAmount(amountY, loadedPool.mintY.data.decimals),
       closed: input.close,
     };
   },
 });
+
+/** The steps of a withdrawal, and what they send to the wallet without the claims of a close. */
+export async function buildRemoval(
+  context: Context,
+  input: z.output<z.ZodObject<typeof removalInput>>
+) {
+  if (input.close && input.bps !== 10_000) {
+    throw invalidInput('--close needs a --bps of 10000');
+  }
+  const client = createClient(context);
+  const owner = await context.wallet();
+  const loadedPool = await loadPool(context, input.pool);
+  const { state, mintX, mintY } = loadedPool;
+  const target = await findPosition(context, loadedPool, owner.address, input.position);
+  const tickRanges = target.ranges.map(toTickRange);
+  const accounts = positionAccounts(loadedPool, owner, target.nftMint);
+
+  const clock = await readClock(context.rpc);
+  const now = state.activationType === ActivationType.Slot ? clock.slot : clock.timestamp;
+  const unlocked = target.ranges.map((range) => unlockedLiquidity(target.vesting, range, now));
+  const withdrawals = target.ranges.map((range, index) =>
+    getAmountsFromLiquidity({
+      ...toTickRange(range),
+      tickCurrentId: state.tickCurrentId,
+      currentSqrtPrice: state.sqrtPrice,
+      liquidity: -(unlocked[index]! * BigInt(input.bps)) / BPS,
+    })
+  );
+  const amountX = calculateTransferFeeExcludedAmount(
+    mintX,
+    clock.epoch,
+    sum(withdrawals.map((withdrawal) => withdrawal.amountX))
+  ).amount;
+  const amountY = calculateTransferFeeExcludedAmount(
+    mintY,
+    clock.epoch,
+    sum(withdrawals.map((withdrawal) => withdrawal.amountY))
+  ).amount;
+
+  const steps: Step[] = [];
+  if (unlocked.some((liquidity) => liquidity > 0n)) {
+    const kept = BigInt(10_000 - input.slippageBps);
+    const { instructions } = await client.position.removeLiquidityByBps({
+      ...accounts,
+      tickRanges,
+      parameters: {
+        minAmountX: (amountX * kept) / BPS,
+        minAmountY: (amountY * kept) / BPS,
+        expectedLayoutVersion: target.layoutVersion,
+        bps: input.bps,
+        bitmap: null,
+      },
+    });
+    steps.push({ label: 'Remove liquidity', instructions });
+  }
+  if (input.close) {
+    const closed = await client.position.closePosition({
+      pool: input.pool,
+      owner,
+      nftMint: target.nftMint,
+      rentReceiver: owner.address,
+      tickRanges,
+    });
+    steps.push(...(await claimSteps(context, loadedPool, target, owner)), {
+      label: 'Close position',
+      instructions: closed.instructions,
+      dependsOnPrevious: true,
+    });
+  }
+  if (steps.length === 0) {
+    throw invalidInput('The position has no unlocked liquidity to withdraw');
+  }
+  return { steps, loadedPool, nftMint: target.nftMint, amountX, amountY };
+}
 
 const claimFees = defineCommand({
   name: 'dlmm-pro-claim-fees',
@@ -303,11 +285,13 @@ const claimFees = defineCommand({
       throw notFound(`${owner.address} has no position on pool ${input.pool}`);
     }
     const claimed = [];
+    const steps: Step[] = [];
     for (const target of targets) {
       const { feeX, feeY } = await claimableFees(context, loadedPool, target);
-      await context.send(...(await claimSteps(context, loadedPool, target, owner)));
+      steps.push(...(await claimSteps(context, loadedPool, target, owner)));
       claimed.push({ position: target.nftMint, feeX, feeY });
     }
+    await context.send(...steps);
     return claimed;
   },
 });
@@ -355,7 +339,7 @@ const lockPosition = defineCommand({
     bps: bps('Share of the unlocked liquidity to lock', { min: 1 }).prefault(10_000),
     permanent: flag('Lock for good. This liquidity can never be withdrawn'),
     vesting: z
-      .object({
+      .strictObject({
         cliffPoint: point('When the cliff share unlocks. Defaults to now').optional(),
         cliffUnlockBps: bps('Share released at the cliff'),
         bpsPerPeriod: bps('Share released after each period'),
@@ -438,7 +422,9 @@ const getPositions = defineCommand({
     const { address: owner } = await context.wallet();
     const loadedPool = await loadPool(context, input.pool);
     const { state, extensions, grid, mintX, mintY } = loadedPool;
-    const rewards = (extensions.rewards ?? []).filter(({ mint }) => mint !== DEFAULT_ADDRESS);
+    const rewards = (extensions.rewards ?? []).flatMap(({ mint }, index) =>
+      mint === DEFAULT_ADDRESS ? [] : { index, mint }
+    );
     const [positions, rewardDecimals] = await Promise.all([
       findPositions(context, loadedPool, owner),
       rewards.length
@@ -456,11 +442,11 @@ const getPositions = defineCommand({
         positions.map(async (item) => ({
           position: item.nftMint,
           ...(await claimableFees(context, loadedPool, item)),
-          rewardsAtLastRefresh: rewards.map(({ mint }, index) => {
+          rewardsAtLastRefresh: rewards.map(({ mint, index }, i) => {
             const pending = (item.ranges as DecodedPositionWithReward[]).map(
               (range) => range.rewards[index]!.pendingAmount
             );
-            return { mint, amount: toUiAmount(sum(pending), rewardDecimals[index]!) };
+            return { mint, amount: toUiAmount(sum(pending), rewardDecimals[i]!) };
           }),
           ranges: item.ranges.map((range) => {
             const { amountX, amountY } = getAmountsFromLiquidity({
@@ -490,20 +476,7 @@ async function shapeDeposit(
   { grid, state, mintX, mintY }: LoadedPool,
   input: Deposit
 ) {
-  const lowerTickId = tickAtOrBelow(grid, input.minPrice);
-  const upperTickId = tickAtOrAbove(grid, input.maxPrice);
-  if (upperTickId <= lowerTickId) {
-    throw invalidInput('--max-price must be above --min-price');
-  }
-  const { ranges } = buildLiquidityShape({
-    strategy: STRATEGIES[input.strategy],
-    layout: LAYOUTS[input.layout],
-    maxRanges: input.maxRanges,
-    minTickId: lowerTickId,
-    maxTickId: upperTickId - state.tickSpacing,
-    tickSpacing: state.tickSpacing,
-    currentTickId: state.tickCurrentId,
-  });
+  const ranges = buildShape({ grid, state }, input);
   const limits = {
     maxAmountX: toBaseUnits(input.amountX, mintX.data.decimals),
     maxAmountY: toBaseUnits(input.amountY, mintY.data.decimals),
