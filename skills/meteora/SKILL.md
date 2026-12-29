@@ -29,7 +29,7 @@ staking SOL.
 ## Choose the path
 
 - **The user wants something done on-chain:** use the Studio CLI of
-  [meteora-invent](https://github.com/MeteoraAg/meteora-invent). It covers every user-facing action
+  [meteora-invent](https://github.com/MeteoraAg/meteora-invent). It covers the user-facing actions
   of the products above. Read [studio.md](references/studio.md), then the reference of the product.
 - **The user wants code:** a bot, a backend, a UI or a flow of their own. Read
   [sdk.md](references/sdk.md), then the reference of the product.

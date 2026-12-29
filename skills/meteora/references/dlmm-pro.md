@@ -36,9 +36,6 @@ https://docs.meteora.ag/developer-guides/dlmm-pro/pool-fee-configs.md.
 
 ## Flows
 
-Every write command only simulates until `--send`. Keep the position or order address from the
-`--send` run; a simulation's is a throwaway.
-
 Launch a token:
 
 1. `dlmm-pro-create-pool` with the new token as `--base-mint`. Keep `pool` and `initialPrice`

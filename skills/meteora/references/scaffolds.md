@@ -23,15 +23,15 @@ token and launching is off, which is enough to look at the design.
 | To change                                  | Edit                                                  |
 | ------------------------------------------ | ----------------------------------------------------- |
 | Name, description, RPC and config          | `src/lib/site.ts`                                     |
-| Colors, type and spacing                   | The theme in `src/app/globals.css`                    |
+| Colors, type and corner radius             | The theme in `src/app/globals.css`                    |
 | The launch form and its limits             | `src/components/launch-form.tsx`, `src/lib/launch.ts` |
 | Quotes and swaps                           | `src/lib/market.ts`, `src/components/trade-panel.tsx` |
 | Priority fee and transaction version       | `src/lib/client.ts`                                   |
 | Where prices, trades and holders come from | `src/lib/market-data.ts`                              |
 | Where images and metadata are stored       | `src/lib/storage.ts`, `src/app/api/metadata/route.ts` |
 
-Every read goes through a query in `src/lib/queries.ts` and has a loading, an error and an empty
-state. Keep that for new data.
+Every read is a query, in `src/lib/queries.ts` or next to its component, and has a loading, an error
+and an empty state. Keep that for new data.
 
 Before the site goes live, add rate limiting to the metadata route, restrict the RPC key to the
 domain, and test a launch, a buy and a sell with a small amount.

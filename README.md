@@ -2,14 +2,14 @@
 
 Tools to build on [Meteora](https://meteora.ag), the liquidity layer of Solana.
 
-- [`studio`](studio): a command line for every user action on DLMM Pro, DLMM, DAMM v2, the Dynamic
+- [`studio`](studio): a command line for user actions on DLMM Pro, DLMM, DAMM v2, the Dynamic
   Bonding Curve, Meteora Lock and Zap.
 - [`scaffolds/fun-launch`](scaffolds/fun-launch): a token launchpad site to start from.
 - [`skills/meteora`](skills/meteora): an [Agent Skill](https://agentskills.io) that teaches coding
   agents to use both, and to write code with the Meteora SDKs.
 
 Everything is built on [`@solana/kit`](https://github.com/anza-xyz/kit) and sends version 1
-transactions.
+transactions, or version 0 where version 1 is not supported.
 
 ## Quick start
 
@@ -46,8 +46,8 @@ Agents that work in this repository start from [AGENTS.md](AGENTS.md). To use th
 projects, copy it into the skills folder of your agent:
 
 ```bash
-cp -R skills/meteora ~/.claude/skills/meteora   # Claude Code
-cp -R skills/meteora ~/.agents/skills/meteora   # Other agents that support the format
+mkdir -p ~/.claude/skills && cp -R skills/meteora ~/.claude/skills   # Claude Code
+mkdir -p ~/.agents/skills && cp -R skills/meteora ~/.agents/skills   # Other agents with skills
 ```
 
 Then ask for what you want, such as "launch a token on Meteora that graduates at 85 SOL". The skill

@@ -45,8 +45,7 @@ A DLMM or DLMM Pro zap in always opens a new position. A DLMM range can span at 
 
 Enter: run the zap in and keep `position`. `route` says where the swap went (`pool`, `jupiter` or
 `none`, for a range that takes the input token alone). Check with `damm-v2-get-positions`,
-`dlmm-get-positions` or `dlmm-pro-get-positions`. Without `--send`, the address of a new position is
-a placeholder: take it from the run that sends.
+`dlmm-get-positions` or `dlmm-pro-get-positions`.
 
 Leave: read the position with the same commands, then run the zap out. `quotedAmountOut` is what the
 quotes add up to.

@@ -84,7 +84,7 @@ const { instructions } = await dlmm.swap({
 ```
 
 The amounts of the quote are base units of the token they are paid in. The decimals are in
-`dlmm.tokenX.mint.decimals` and `dlmm.tokenY.mint.decimals`.
+`dlmm.tokenX.mint.data.decimals` and `dlmm.tokenY.mint.data.decimals`.
 
 Open a position of up to 70 bins around the price, and later claim from the pool:
 
@@ -118,7 +118,7 @@ Traps the types do not show:
   position's setup before its deposits.
 - `seedLiquidity` returns three groups. Send `sendPositionOwnerTokenProveIxs`, then
   `initializeBinArraysAndPositionIxs`, then `addLiquidityIxs`.
-- Limit orders need `isSupportLimitOrder(dlmm.lbPair)` is true, with at most
+- Limit orders need `isSupportLimitOrder(dlmm.lbPair)` to be true, with at most
   `MAX_BIN_PER_LIMIT_ORDER` bins each. Claim methods do not pay limit order fees; `cancelLimitOrder`
   does.
 - The builders create token accounts and handle SOL. See `node_modules/@meteora-ag/dlmm/dist`.

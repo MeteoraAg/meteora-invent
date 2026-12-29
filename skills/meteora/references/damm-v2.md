@@ -51,12 +51,11 @@ closes.
 Vest: `damm-v2-lock-position`, later `damm-v2-refresh-vesting` (returns `releasedBase`,
 `releasedQuote`). Reward: the creator runs `damm-v2-initialize-reward`, then the funder
 `damm-v2-fund-reward`; check `rewards` (`funder`, `duration`, `endTime`) in `damm-v2-get-pool`.
-Without `--send`, the address of a new position is a placeholder: take it from the run that sends.
 
 ## SDK
 
-`@meteora-ag/cp-amm-sdk@2.0.1`. `owner` is a `TransactionSigner` and amounts are `bigint` base
-units. Send the `instructions` as described in [sdk.md](sdk.md).
+`owner` is a `TransactionSigner` and amounts are `bigint` base units. Send the `instructions` as
+described in [sdk.md](sdk.md).
 
 Read a pool:
 

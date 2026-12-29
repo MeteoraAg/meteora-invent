@@ -132,7 +132,7 @@ the migration threshold fails.
 What the types do not show:
 
 - Build a new config with one of the `buildCurve` functions and pass the result to
-  `client.partner.createConfig`, or to `createConfigAndPoolWithFirstBuy` for config and pool at
+  `client.partner.createConfig2`, or to `createConfigAndPoolWithFirstBuy` for config and pool at
   once. That one returns the config and the pool as separate lists: send the config first.
 - `createPoolWithFirstBuy` adds the first buy to the launch. The pool does not exist yet, so price
   the buy with `client.pool.getQuoteFromInputAmount`.
