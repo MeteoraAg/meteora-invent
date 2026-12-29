@@ -8,7 +8,7 @@ type Props = PageProps<'/token/[mint]'>;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { mint } = await params;
-  const listing = await fetchListing(mint).catch(() => null);
+  const listing = isAddress(mint) ? await fetchListing(mint).catch(() => null) : null;
   if (!listing) {
     return { title: 'Token' };
   }
