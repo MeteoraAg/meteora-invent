@@ -4,7 +4,7 @@
   "private": true,
   "description": "Studio command line, launchpad scaffold and agent skill for Meteora",
   "author": "Dann Wee <dann@raccoons.dev>",
-  "license": "ISC",
+  "license": "MIT",
   "packageManager": "pnpm@10.27.0",
   "engines": {
     "node": ">=22.12",
