@@ -34,13 +34,16 @@ export function describeSendError(error: unknown): string {
   return causes.at(-1)?.message ?? 'The transaction failed';
 }
 
-/** The reason a read failed. Public RPC endpoints refuse requests from browsers with a 403. */
+/** What an RPC answers to a wrong URL, to a key that does not allow this site, or to any browser. */
+const REFUSED_STATUSES = [401, 403, 404, 405];
+
+/** The reason a read failed. */
 export function describeLoadError(error: Error): string {
   if (
     isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR) &&
-    error.context.statusCode === 403
+    REFUSED_STATUSES.includes(error.context.statusCode)
   ) {
-    return 'The RPC endpoint refused the request. Set NEXT_PUBLIC_RPC_URL to an endpoint of your own.';
+    return `The RPC endpoint refused the request with HTTP ${error.context.statusCode}. Set NEXT_PUBLIC_RPC_URL to an endpoint that accepts requests from this site.`;
   }
   return error.message;
 }
