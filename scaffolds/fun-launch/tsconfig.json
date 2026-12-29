@@ -1,13 +1,14 @@
 {
-  "extends": "@meteora-invent/config/typescript/nextjs",
+  "extends": "@meteora-invent/config-typescript/nextjs.json",
   "compilerOptions": {
-    "paths": {
-      "@/*": ["./src/*"]
-    },
-    "composite": true,
-    "noEmit": false,
-    "strictNullChecks": false
+    "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+  "include": [
+    "next-env.d.ts",
+    "src",
+    "next.config.ts",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
   "exclude": ["node_modules"]
 }
