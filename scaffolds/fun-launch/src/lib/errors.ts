@@ -43,7 +43,7 @@ export function describeLoadError(error: Error): string {
     isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR) &&
     REFUSED_STATUSES.includes(error.context.statusCode)
   ) {
-    return `The RPC endpoint refused the request with HTTP ${error.context.statusCode}. Set NEXT_PUBLIC_RPC_URL to an endpoint that accepts requests from this site.`;
+    return `The RPC endpoint refused the request with HTTP ${error.context.statusCode}. Check the URL and the key in NEXT_PUBLIC_RPC_URL, and that the key allows requests from this site.`;
   }
   return error.message;
 }
