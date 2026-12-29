@@ -28,7 +28,7 @@ import {
 import { toUiAmount } from './amount';
 import type { Context } from './context';
 import { StudioError } from './errors';
-import { sendBundle } from './jito';
+import { addTip, checkBundleSize, sendBundle } from './jito';
 import { SOL_DECIMALS } from './token';
 
 export interface Step {
@@ -68,7 +68,6 @@ interface Balances {
 
 export interface SignedStep {
   step: Step;
-  computeUnits?: number;
   signature: Signature;
   wire: Base64EncodedWireTransaction;
 }
@@ -81,9 +80,22 @@ const POLL_INTERVAL_MS = 500;
 const POLLS_PER_ATTEMPT = 4;
 
 export async function sendSteps(context: Context, requested: Step[]): Promise<void> {
+  if (requested.length === 0) {
+    return;
+  }
   const wallet = await context.wallet();
   const { settings } = context;
-  const steps = await mergeSteps(context, wallet, requested);
+  const { jitoTipLamports } = settings;
+  const steps = await packSteps(
+    context,
+    wallet,
+    jitoTipLamports === undefined
+      ? requested
+      : await addTip(context, wallet, requested, jitoTipLamports)
+  );
+  if (jitoTipLamports !== undefined) {
+    checkBundleSize(steps);
+  }
 
   if (!settings.send) {
     for (const step of steps) {
@@ -103,8 +115,8 @@ export async function sendSteps(context: Context, requested: Step[]): Promise<vo
     return;
   }
 
-  if (settings.jitoTipLamports !== undefined) {
-    await sendBundle(context, wallet, steps, settings.jitoTipLamports);
+  if (jitoTipLamports !== undefined) {
+    await sendBundle(context, wallet, steps);
     return;
   }
 
@@ -124,31 +136,62 @@ export async function sendSteps(context: Context, requested: Step[]): Promise<vo
 }
 
 /**
- * Merges the steps into one transaction when they fit in it. It lands as a whole, and a dry run can
- * simulate the steps that depend on earlier ones.
+ * Packs the steps into as few transactions as they fit in. Each lands as a whole, and a dry run can
+ * simulate the steps in it that depend on each other.
  */
-async function mergeSteps(
+export async function packSteps(
   context: Context,
   wallet: TransactionSigner,
   steps: Step[]
 ): Promise<Step[]> {
-  const merged: Step = {
-    label: steps.map(({ label }) => label).join(', '),
-    instructions: steps.flatMap(({ instructions }) => instructions),
-    lookupTables: Object.assign({}, ...steps.map(({ lookupTables }) => lookupTables)),
-  };
-  if (steps.length < 2 || !fitsInV1(wallet, merged.instructions)) {
-    return steps;
+  const groups: Step[][] = [];
+  for (const step of steps) {
+    const group = groups.at(-1);
+    // Only a transaction that needs no earlier one can be simulated, which is what tells whether
+    // the pack stays within the compute limit.
+    const canJoin =
+      group &&
+      !group[0]!.dependsOnPrevious &&
+      (groups.length === 1 || !step.dependsOnPrevious) &&
+      fitsInV1(wallet, merge([...group, step]).instructions);
+    if (canJoin) {
+      group.push(step);
+    } else {
+      groups.push([step]);
+    }
   }
+  const packed = await Promise.all(
+    groups.map(async (group) => {
+      if (group.length === 1) {
+        return group;
+      }
+      const merged = merge(group);
+      return (await fitsInLimits(context, wallet, merged)) ? [merged] : group;
+    })
+  );
+  return packed.flat();
+}
+
+const merge = (steps: Step[]): Step => ({
+  label: steps.map(({ label }) => label).join(', '),
+  instructions: steps.flatMap(({ instructions }) => instructions),
+  lookupTables: Object.assign({}, ...steps.map(({ lookupTables }) => lookupTables)),
+});
+
+async function fitsInLimits(
+  context: Context,
+  wallet: TransactionSigner,
+  step: Step
+): Promise<boolean> {
   try {
-    await simulate(context, wallet, merged);
+    await simulate(context, wallet, step);
+    return true;
   } catch (error) {
     if (error instanceof StudioError && error.details?.exceedsLimits) {
-      return steps;
+      return false;
     }
     throw error;
   }
-  return [merged];
 }
 
 export async function fetchLifetime({ rpc }: Context): Promise<Lifetime> {
@@ -173,7 +216,6 @@ export async function signStep(
   const transaction = await signTransactionMessageWithSigners(message);
   return {
     step,
-    computeUnits: budget === MAX_BUDGET ? undefined : budget.computeUnits,
     signature: getSignatureFromTransaction(transaction),
     wire: getBase64EncodedWireTransaction(transaction),
   };
@@ -215,7 +257,10 @@ async function simulate(context: Context, wallet: TransactionSigner, step: Step)
     throw new StudioError(
       'SIMULATION_FAILED',
       `${step.label} fails in simulation: ${explainFailure(value.err, value.logs)}`,
-      { logs: value.logs, ...(exceedsLimits(value.err, value.logs) ? { exceedsLimits: true } : {}) }
+      {
+        logs: value.logs,
+        ...(exceedsLimits(value.err, value.unitsConsumed) ? { exceedsLimits: true } : {}),
+      }
     );
   }
   return {
@@ -323,7 +368,10 @@ async function confirm(
   );
 }
 
-/** Returns once the signature is confirmed. An error after the first `attempt` leaves its outcome open. */
+/**
+ * Returns once the signature is confirmed. An error leaves the outcome open even when it comes from
+ * the first `attempt`, because the request can have arrived without its answer coming back.
+ */
 export async function pollUntilExpired(
   context: Context,
   label: string,
@@ -331,8 +379,8 @@ export async function pollUntilExpired(
   { lastValidBlockHeight }: Lifetime,
   attempt: () => Promise<unknown>
 ) {
-  await attempt();
   try {
+    await attempt();
     for (;;) {
       for (let poll = 0; poll < POLLS_PER_ATTEMPT; poll++) {
         await sleep(POLL_INTERVAL_MS);
@@ -344,19 +392,20 @@ export async function pollUntilExpired(
       if (height > lastValidBlockHeight) {
         break;
       }
-      await attempt();
+      // The first attempt can still land when a repeat is refused, for example by a rate limit.
+      await attempt().catch(() => undefined);
     }
     // It may have landed in the last valid block, after the check above.
     if (await isConfirmed(context, label, signature)) {
       return;
     }
   } catch (error) {
-    if (error instanceof StudioError) {
+    if (error instanceof StudioError && error.code === 'TRANSACTION_FAILED') {
       throw error;
     }
     throw new StudioError(
       'UNCONFIRMED',
-      `${label} was sent, but its status is unknown: ${(error as Error).message}. Look up the signature before you send it again`,
+      `${label} may have been sent, its status is unknown: ${(error as Error).message}. Look up the signature before you send it again`,
       { signature }
     );
   }
@@ -387,7 +436,7 @@ async function isConfirmed(
 export async function confirmedReport(
   { rpc, network }: Context,
   wallet: Address,
-  { step, computeUnits, signature }: SignedStep
+  { step, signature }: SignedStep
 ): Promise<TransactionReport> {
   // The transaction has landed: failing to read it back must not turn it into an error.
   const transaction = await rpc
@@ -398,12 +447,13 @@ export async function confirmedReport(
     })
     .send()
     .catch(() => null);
+  const meta = transaction?.meta;
   const cluster = network === 'mainnet' ? '' : `?cluster=${network}`;
   return {
     label: step.label,
     status: 'confirmed',
-    computeUnits,
-    balanceChanges: transaction?.meta ? toBalanceChanges(wallet, transaction.meta) : undefined,
+    computeUnits: meta ? Number(meta.computeUnitsConsumed ?? 0n) : undefined,
+    balanceChanges: meta ? toBalanceChanges(wallet, meta) : undefined,
     signature,
     explorer:
       network === 'localnet' ? undefined : `https://explorer.solana.com/tx/${signature}${cluster}`,
@@ -411,14 +461,11 @@ export async function confirmedReport(
 }
 
 /** Whether the transaction needs more compute units or inner instructions than one may use. */
-const exceedsLimits = (error: TransactionError, logs: readonly string[] | null) =>
+const exceedsLimits = (error: TransactionError, unitsConsumed: bigint | undefined) =>
+  Number(unitsConsumed) >= MAX_BUDGET.computeUnits ||
   (typeof error === 'object' &&
     'InstructionError' in error &&
-    error.InstructionError[1] === 'MaxInstructionTraceLengthExceeded') ||
-  (logs?.some(
-    (line) => line.includes('exceeded CUs meter') || line.includes('Computational budget exceeded')
-  ) ??
-    false);
+    error.InstructionError[1] === 'MaxInstructionTraceLengthExceeded');
 
 /** Prefers the message a program logged over the bare error code of the transaction. */
 function explainFailure(error: TransactionError, logs?: readonly string[] | null): string {

@@ -37,7 +37,7 @@ Pass a path to test one product: `node --import tsx --test tests/localnet/dlmm/p
    every input field has a description, because `--help` and `schema` are generated from them.
 2. Take amounts and prices as decimal strings in token units with the helpers of `core/schema.ts`.
    Convert with `core/amount.ts`, never through a `number`.
-3. Pass steps to `context.send`. It simulates or sends, merges steps, sets the budget and the fees,
+3. Pass steps to `context.send`. It simulates or sends, packs steps, sets the budget and the fees,
    and handles Jito, so a command does none of that. Mark a step that needs accounts of an earlier
    one with `dependsOnPrevious`.
 4. Return what the user needs next: addresses, and amounts in token units.

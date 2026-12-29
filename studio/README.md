@@ -1,7 +1,7 @@
 # Studio
 
-A command line for every user action on DLMM Pro, DLMM, DAMM v2, the Dynamic Bonding Curve, Meteora
-Lock and Zap.
+A command line for user actions on DLMM Pro, DLMM, DAMM v2, the Dynamic Bonding Curve, Meteora Lock
+and Zap.
 
 ## Set up
 
@@ -63,13 +63,14 @@ pnpm studio dlmm-get-pool --pool <pool> --json | jq .result.price
 ```
 
 An error has a `code` and a `message`. The exit code is 2 for invalid input and 1 for every other
-error. If an error lists `transactions`, those have landed. `UNCONFIRMED` means that a transaction
-was sent and can still land: look up its signature before you send it again.
+error. If an error lists `transactions`, those with the status `confirmed` have landed.
+`UNCONFIRMED` means that a transaction may have been sent and can still land: look up its signature
+before you send it again.
 
 ## Transactions
 
-Studio sends version 1 transactions and puts the steps of a command into one when they fit. Swap
-routes that need lookup tables use version 0.
+Studio sends version 1 transactions and packs the steps of a command into as few as they fit in.
+Swap routes that need lookup tables use version 0.
 
 `--jito-tip <lamports>` sends the transactions of a command as one Jito bundle on mainnet. They land
 together and in order, or not at all.

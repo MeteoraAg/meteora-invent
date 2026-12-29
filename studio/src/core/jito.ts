@@ -15,42 +15,49 @@ const BLOCK_ENGINE_URL = 'https://mainnet.block-engine.jito.wtf/api/v1';
 const MAX_BUNDLE_SIZE = 5;
 const MIN_TIP_LAMPORTS = 1_000n;
 
-/** Sends the steps as one bundle: they land in the same slot and in order, or not at all. */
-export async function sendBundle(
-  context: Context,
+/** Adds the tip to the last step, so that it lands with what it pays for. */
+export async function addTip(
+  { network }: Context,
   wallet: TransactionSigner,
   steps: Step[],
   tipLamports: bigint
-): Promise<void> {
-  if (context.network !== 'mainnet') {
-    throw invalidInput(`Jito bundles only land on mainnet, the RPC is on ${context.network}`);
+): Promise<Step[]> {
+  if (network !== 'mainnet') {
+    throw invalidInput(`Jito bundles only land on mainnet, the RPC is on ${network}`);
   }
   if (tipLamports < MIN_TIP_LAMPORTS) {
     throw invalidInput(`The minimum Jito tip is ${MIN_TIP_LAMPORTS} lamports`);
   }
+  const tipAccounts = await request<string[]>('getTipAccounts', []);
+  const tip = getTransferSolInstruction({
+    source: wallet,
+    destination: address(tipAccounts[Math.floor(Math.random() * tipAccounts.length)]!),
+    amount: tipLamports,
+  });
+  const last = steps.at(-1)!;
+  return steps.with(-1, { ...last, instructions: [...last.instructions, tip] });
+}
+
+export function checkBundleSize(steps: Step[]) {
   if (steps.length > MAX_BUNDLE_SIZE) {
     throw invalidInput(
       `This takes ${steps.length} transactions and a Jito bundle holds ${MAX_BUNDLE_SIZE}. Run it without --jito-tip`
     );
   }
+}
 
-  const tipAccounts = await request<string[]>('getTipAccounts', []);
-  const tipAccount = tipAccounts[Math.floor(Math.random() * tipAccounts.length)]!;
-  const tip = getTransferSolInstruction({
-    source: wallet,
-    destination: address(tipAccount),
-    amount: tipLamports,
-  });
-  const tipped = steps.map((step, index) =>
-    index === steps.length - 1 ? { ...step, instructions: [...step.instructions, tip] } : step
-  );
-
+/** Sends the steps as one bundle: they land in the same slot and in order, or not at all. */
+export async function sendBundle(
+  context: Context,
+  wallet: TransactionSigner,
+  steps: Step[]
+): Promise<void> {
   const budgets = await Promise.all(
-    tipped.map((step) => (step.dependsOnPrevious ? undefined : estimate(context, wallet, step)))
+    steps.map((step) => (step.dependsOnPrevious ? undefined : estimate(context, wallet, step)))
   );
   const lifetime = await fetchLifetime(context);
   const signed = await Promise.all(
-    tipped.map((step, index) => signStep(context, wallet, step, lifetime, budgets[index]))
+    steps.map((step, index) => signStep(context, wallet, step, lifetime, budgets[index]))
   );
 
   context.log(`Sending a bundle: ${steps.map(({ label }) => label).join(', ')}`);

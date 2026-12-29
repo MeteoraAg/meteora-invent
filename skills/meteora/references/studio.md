@@ -83,15 +83,15 @@ tell the user that this part was not checked.
 A failure prints `{ "error": { "code", "message" } }` instead. The exit code is 2 for
 `INVALID_INPUT` and 1 for the rest.
 
-| Code                 | Meaning and next step                                                                                                                   |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `INVALID_INPUT`      | Nothing was sent. `issues` lists the fields to fix                                                                                      |
-| `NOT_FOUND`          | The pool, position or file does not exist. Check the network first                                                                      |
-| `RPC`                | The RPC or the Jito block engine did not answer                                                                                         |
-| `SIMULATION_FAILED`  | This transaction was not sent. `logs` has the program output                                                                            |
-| `TRANSACTION_FAILED` | It failed on-chain or expired. Read the state again before you retry                                                                    |
-| `UNCONFIRMED`        | It was sent and may still land. Look up `signature` until it is confirmed or about two minutes have passed, and only then send it again |
-| `COMMAND_FAILED`     | Anything else, described in `message`                                                                                                   |
+| Code                 | Meaning and next step                                                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INVALID_INPUT`      | Nothing was sent. `issues` lists the fields to fix                                                                                                |
+| `NOT_FOUND`          | The pool, position or file does not exist. Check the network first                                                                                |
+| `RPC`                | The RPC or the Jito block engine did not answer                                                                                                   |
+| `SIMULATION_FAILED`  | This transaction was not sent. `logs` has the program output                                                                                      |
+| `TRANSACTION_FAILED` | It failed on-chain or expired. Read the state again before you retry                                                                              |
+| `UNCONFIRMED`        | It may have been sent and can still land. Look up `signature` until it is confirmed or about two minutes have passed, and only then send it again |
+| `COMMAND_FAILED`     | Anything else, described in `message`                                                                                                             |
 
 When a command sends several transactions and one fails, `transactions` in the error lists those
 that landed. Continue from the current state, for example with `dlmm-add-liquidity` on the position
@@ -99,10 +99,10 @@ that now exists, instead of running the whole command again.
 
 ## Transactions
 
-Studio builds version 1 transactions, which hold up to 4,096 bytes, and merges the steps of a
-command into one when they fit. A swap route that needs lookup tables falls back to version 0.
-Compute limits come from a simulation, and SOL is wrapped and unwrapped for you. Wrapped SOL the
-wallet already holds can be unwrapped with it, which shows in `balanceChanges`.
+Studio builds version 1 transactions, which hold up to 4,096 bytes, and packs the steps of a command
+into as few as they fit in. A swap route that needs lookup tables falls back to version 0. Compute
+limits come from a simulation, and SOL is wrapped and unwrapped for you. Wrapped SOL the wallet
+already holds can be unwrapped with it, which shows in `balanceChanges`.
 
 `--jito-tip <lamports>` sends the transactions of the command as one Jito bundle: they land in order
 in one slot, or not at all. It works on mainnet only, for up to five transactions. Use it when a
