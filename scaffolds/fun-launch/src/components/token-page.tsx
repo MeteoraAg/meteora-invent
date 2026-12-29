@@ -11,13 +11,20 @@ import {
   shortAddress,
 } from '@/lib/format';
 import { describeLoadError } from '@/lib/errors';
-import type { LaunchConfig, Market } from '@/lib/market';
-import { configOf, useLaunchConfig, useMarket, useToken, type Token } from '@/lib/queries';
-import { describeTerms } from '@/lib/terms';
+import type { Market } from '@/lib/market';
+import {
+  configOf,
+  useDescription,
+  useLaunchConfig,
+  useMarket,
+  useToken,
+  type Token,
+} from '@/lib/queries';
 import { Activity } from './activity';
 import { changeColor } from './board';
 import { CopyButton } from './copy-button';
 import { CurveMeter } from './curve-meter';
+import { Terms } from './launch-terms';
 import { PriceChart } from './price-chart';
 import { QueryError } from './query-error';
 import { TokenMark } from './token-mark';
@@ -25,7 +32,8 @@ import { TradePanel } from './trade-panel';
 
 export function TokenPage({ mint }: { mint: Address }) {
   const { data: token, error, isPending, refetch } = useToken(mint);
-  const config = useLaunchConfig(token ? configOf(token) : null);
+  const configAddress = token ? configOf(token) : null;
+  const config = useLaunchConfig(configAddress);
   const launch = config.data;
   const { data: market, ...pool } = useMarket(mint, launch);
   const poolError = config.error ?? pool.error;
@@ -52,7 +60,11 @@ export function TokenPage({ mint }: { mint: Address }) {
         <PriceChart mint={mint} />
       </div>
       <aside className="space-y-8 lg:row-span-2">
-        {poolError && !market ? (
+        {!configAddress ? (
+          <p className="border-t border-ink py-6">
+            No bonding curve is known for this token, so it cannot be traded here.
+          </p>
+        ) : poolError && !market ? (
           <QueryError
             message="The pool did not load."
             detail={describeLoadError(poolError)}
@@ -164,12 +176,19 @@ function About({ token: { info, listing } }: { token: Token }) {
     ['Telegram', info.telegram],
   ].filter((link): link is [string, string] => isWebLink(link[1]));
   const creator = listing?.baseAsset.dev;
-  if (!info.description && links.length === 0 && !creator) {
+  // A token without a listing carries its description in the metadata read from the chain.
+  const fetched = useDescription(info.mint, listing !== null);
+  const description = info.description ?? fetched.data;
+  if (!description && !fetched.isLoading && !fetched.isError && links.length === 0 && !creator) {
     return null;
   }
   return (
     <div className="space-y-3 border-t border-line pt-4">
-      {info.description && <p className="break-words">{info.description}</p>}
+      {fetched.isLoading && <div aria-busy className="h-10 bg-raised" />}
+      {fetched.isError && (
+        <QueryError message="The description did not load." onRetry={fetched.refetch} />
+      )}
+      {description && <p className="break-words">{description}</p>}
       {links.length > 0 && (
         <ul className="flex gap-4 font-semibold">
           {links.map(([label, url]) => (
@@ -186,22 +205,6 @@ function About({ token: { info, listing } }: { token: Token }) {
           Created by <CopyButton value={creator}>{shortAddress(creator)}</CopyButton>
         </p>
       )}
-    </div>
-  );
-}
-
-export function Terms({ launch }: { launch: LaunchConfig }) {
-  return (
-    <div className="border-t border-line pt-4">
-      <h2 className="font-semibold">Launch terms</h2>
-      <dl className="mt-3 space-y-2">
-        {describeTerms(launch).map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-6">
-            <dt className="text-muted">{label}</dt>
-            <dd className="text-right">{value}</dd>
-          </div>
-        ))}
-      </dl>
     </div>
   );
 }

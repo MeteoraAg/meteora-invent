@@ -1,5 +1,5 @@
+import { METAPLEX_PROGRAM_ID } from '@meteora-ag/dynamic-bonding-curve-sdk';
 import {
-  address,
   addDecoderSizePrefix,
   fetchEncodedAccount,
   fixDecoderSize,
@@ -15,8 +15,6 @@ import {
 import { fetchMint } from '@solana-program/token-2022';
 import { z } from 'zod';
 import { client } from './client';
-
-const METADATA_PROGRAM = address('metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s');
 
 const string = () => addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder());
 
@@ -63,10 +61,10 @@ async function fetchOnChainMetadata(mint: Address) {
     return extension;
   }
   const [metadata] = await getProgramDerivedAddress({
-    programAddress: METADATA_PROGRAM,
+    programAddress: METAPLEX_PROGRAM_ID,
     seeds: [
       'metadata',
-      getAddressEncoder().encode(METADATA_PROGRAM),
+      getAddressEncoder().encode(METAPLEX_PROGRAM_ID),
       getAddressEncoder().encode(mint),
     ],
   });

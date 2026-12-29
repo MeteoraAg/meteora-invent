@@ -4,7 +4,7 @@
   "private": true,
   "description": "Token launchpad on Meteora's Dynamic Bonding Curve",
   "author": "Dann Wee <dann@raccoons.dev>",
-  "license": "ISC",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "next build",

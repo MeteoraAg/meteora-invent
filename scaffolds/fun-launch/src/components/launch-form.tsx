@@ -14,9 +14,9 @@ import { send } from '@/lib/send';
 import { POOL_CONFIG } from '@/lib/site';
 import { useWallet } from '@/lib/use-wallet';
 import { Button } from './button';
+import { Terms } from './launch-terms';
 import { QueryError } from './query-error';
 import { TokenMark } from './token-mark';
-import { Terms } from './token-page';
 import { ConnectWallet } from './wallet-button';
 
 const EMPTY = { name: '', symbol: '', description: '', website: '', twitter: '', telegram: '' };
@@ -137,9 +137,9 @@ export function LaunchForm() {
           </div>
         </div>
         <Field label="Description" hint="Optional" error={errors.description}>
-          {(id) => (
+          {(control) => (
             <textarea
-              id={id}
+              {...control}
               rows={3}
               maxLength={500}
               value={fields.description}
@@ -210,15 +210,23 @@ async function uploadMetadata(fields: Record<string, string | File>): Promise<st
     form.append(name, value);
   }
   const response = await fetch('/api/metadata', { method: 'POST', body: form });
-  const { uri, error } = await response.json();
-  if (!response.ok) {
-    throw new Error(error);
+  // A proxy or a rate limiter in front of the route may answer with plain text.
+  const { uri, error } = await response.json().catch(() => ({}));
+  if (!response.ok || !uri) {
+    throw new Error(error ?? `The upload failed with status ${response.status}`);
   }
   return uri;
 }
 
 const inputClass =
   'w-full rounded-mark border border-line bg-transparent px-3 text-base outline-none hover:border-muted focus:border-ink';
+
+/** Ties an input to the error text under it. */
+const controlProps = (id: string, error: string | undefined) => ({
+  id,
+  'aria-invalid': !!error,
+  'aria-describedby': error ? `${id}-error` : undefined,
+});
 
 interface FieldProps {
   label: string;
@@ -231,7 +239,7 @@ function Field({
   hint,
   error,
   children,
-}: FieldProps & { children: (id: string) => ReactNode }) {
+}: FieldProps & { children: (control: ReturnType<typeof controlProps>) => ReactNode }) {
   const id = `field-${label.toLowerCase().replaceAll(' ', '-')}`;
   return (
     <div>
@@ -239,9 +247,9 @@ function Field({
         {label}
         {hint && <span className="font-normal text-muted">{hint}</span>}
       </label>
-      {children(id)}
+      {children(controlProps(id, error))}
       {error && (
-        <p role="alert" className="mt-1.5 text-down">
+        <p id={`${id}-error`} role="alert" className="mt-1.5 text-down">
           {error}
         </p>
       )}
@@ -256,9 +264,9 @@ type TextFieldProps = FieldProps & {
 function TextField({ label, hint, error, onChange, ...input }: TextFieldProps) {
   return (
     <Field label={label} hint={hint} error={error}>
-      {(id) => (
+      {(control) => (
         <input
-          id={id}
+          {...control}
           type="text"
           autoComplete="off"
           onChange={({ target }) => onChange(target.value)}
@@ -287,6 +295,7 @@ function ImageField({ preview, error, onChange }: ImageFieldProps) {
           <span className="px-3">Choose a file, up to 2 MB</span>
         )}
         <input
+          {...controlProps('field-image', error)}
           type="file"
           accept={Object.keys(IMAGE_EXTENSIONS).join(',')}
           onChange={({ target }) => onChange(target.files?.[0])}
@@ -294,7 +303,7 @@ function ImageField({ preview, error, onChange }: ImageFieldProps) {
         />
       </label>
       {error && (
-        <p role="alert" className="mt-1.5 text-down">
+        <p id="field-image-error" role="alert" className="mt-1.5 text-down">
           {error}
         </p>
       )}

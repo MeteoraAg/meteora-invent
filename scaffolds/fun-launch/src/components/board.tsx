@@ -52,7 +52,7 @@ export function Board({ board }: { board: BoardName }) {
       )}
       {isError && <QueryError message="The token list did not load." onRetry={refetch} />}
       {data?.length === 0 && <EmptyBoard message={TABS[board].empty} />}
-      {(isPending || data?.length) && <TokenTable board={board} tokens={data} />}
+      {(isPending || !!data?.length) && <TokenTable board={board} tokens={data} />}
     </>
   );
 }

@@ -10,7 +10,6 @@ import {
   deriveDbcPoolAddress,
   DynamicBondingCurveClient,
   getCurrentPoint,
-  getSwapQuoteTransferFees,
   NATIVE_MINT,
   SwapMode,
   type PoolConfig,
@@ -52,13 +51,7 @@ interface Tokens {
 
 /** Where a token trades: on its bonding curve, or in the DAMM v2 pool it graduated to. */
 export type Market =
-  | (Tokens & {
-      venue: 'curve';
-      pool: Address;
-      state: VirtualPool;
-      point: bigint;
-      transferFees: Awaited<ReturnType<typeof getSwapQuoteTransferFees>>;
-    })
+  | (Tokens & { venue: 'curve'; pool: Address; state: VirtualPool; point: bigint })
   | (Tokens & { venue: 'damm'; pool: Address; state: DammPool; point: bigint });
 
 export type Side = 'buy' | 'sell';
@@ -105,11 +98,8 @@ export async function fetchMarket(mint: Address, launch: LaunchConfig): Promise<
     const point = await getDammPoint(client.rpc, dammState.activationType);
     return { ...tokens, venue: 'damm', pool: dammPool, state: dammState, point };
   }
-  const [point, transferFees] = await Promise.all([
-    getCurrentPoint(client.rpc, config.activationType),
-    getSwapQuoteTransferFees(client.rpc, config, { baseMint: mint }),
-  ]);
-  return { ...tokens, venue: 'curve', pool, state, point, transferFees };
+  const point = await getCurrentPoint(client.rpc, config.activationType);
+  return { ...tokens, venue: 'curve', pool, state, point };
 }
 
 export function quoteSwap(
@@ -129,7 +119,9 @@ export function quoteSwap(
       slippageBps,
       swapMode: SwapMode.PartialFill,
       amountIn,
-      ...market.transferFees,
+      baseMint: market.base,
+      quoteMint: market.quote,
+      currentEpoch: market.epoch,
     });
     return {
       amountIn: quote.includedTransferFeeAmountIn,

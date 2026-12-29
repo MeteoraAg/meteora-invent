@@ -22,7 +22,10 @@ function causesOf(error: unknown): Error[] {
 /** The reason a transaction failed, in words for the person who sent it. */
 export function describeSendError(error: unknown): string {
   const causes = causesOf(error);
-  if (causes.some(({ message }) => /reject|declin|cancel/i.test(message))) {
+  // An RPC rejects and cancels too, so only the errors of the wallet count.
+  if (
+    causes.some((cause) => !isSolanaError(cause) && /reject|declin|cancel/i.test(cause.message))
+  ) {
     return 'You declined the transaction in your wallet';
   }
   const programError = causes.find((cause) =>

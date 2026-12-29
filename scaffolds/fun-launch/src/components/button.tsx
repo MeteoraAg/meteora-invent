@@ -15,7 +15,7 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: keyof typeof SIZES;
 }
 
-export const buttonClass = (variant: keyof typeof VARIANTS, size: keyof typeof SIZES) =>
+const buttonClass = (variant: keyof typeof VARIANTS, size: keyof typeof SIZES) =>
   `inline-flex items-center justify-center gap-2 rounded-mark font-semibold whitespace-nowrap disabled:bg-raised disabled:text-muted ${VARIANTS[variant]} ${SIZES[size]}`;
 
 export function Button({

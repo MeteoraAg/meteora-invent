@@ -20,6 +20,7 @@ import { useBalance } from '@/lib/queries';
 import { send } from '@/lib/send';
 import { useWallet } from '@/lib/use-wallet';
 import { Button } from './button';
+import { QueryError } from './query-error';
 import { ConnectWallet } from './wallet-button';
 
 const SLIPPAGE_OPTIONS = [100, 300, 1_000];
@@ -56,26 +57,27 @@ export function TradePanel({ mint, symbol, market }: Props) {
   };
   const [input, output] = side === 'buy' ? [quoteToken, baseToken] : [baseToken, quoteToken];
 
-  const { data: balance } = useBalance(
-    wallet?.account.address as Address | undefined,
-    input.mint,
-    input.program
-  );
+  const {
+    data: balance,
+    isError: isBalanceError,
+    refetch: refetchBalance,
+  } = useBalance(wallet?.account.address as Address | undefined, input.mint, input.program);
   const reserve = input.mint === NATIVE_MINT ? SOL_RESERVE : 0n;
-  const spendable = balance === undefined || balance < reserve ? 0n : balance - reserve;
+  const spendable = balance === undefined ? undefined : balance > reserve ? balance - reserve : 0n;
 
   const amountIn = parseAmount(amount, input.decimals);
   const { quote, problem } = readQuote(market, side, amountIn, slippageBps);
-  const isShort = wallet !== null && quote !== undefined && quote.amountIn > spendable;
+  const isShort =
+    wallet !== null && quote !== undefined && spendable !== undefined && quote.amountIn > spendable;
 
   const swap = useMutation({
-    mutationFn: async (accepted: Quote) => {
+    mutationFn: async ({ side, quote }: { side: Side; quote: Quote }) => {
       if (!market || !wallet?.signer) {
         throw new Error('This wallet cannot sign transactions');
       }
-      return send(await buildSwap(market, side, accepted, wallet.signer));
+      return send(await buildSwap(market, side, quote, wallet.signer));
     },
-    onSuccess: (signature) => {
+    onSuccess: (signature, { side }) => {
       setAmount('');
       toast.success(side === 'buy' ? `Bought ${symbol}` : `Sold ${symbol}`, {
         action: { label: 'View', onClick: () => window.open(transactionUrl(signature), '_blank') },
@@ -96,8 +98,8 @@ export function TradePanel({ mint, symbol, market }: Props) {
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (quote) {
-          swap.mutate(quote);
+        if (quote && wallet && !swap.isPending) {
+          swap.mutate({ side, quote });
         }
       }}
     >
@@ -128,25 +130,30 @@ export function TradePanel({ mint, symbol, market }: Props) {
         <span className="font-semibold">{input.symbol}</span>
       </label>
 
-      {wallet && (
-        <div className="mt-3 flex items-center justify-between text-muted">
-          <span>{formatAmount(toNumber(spendable, input.decimals))} available</span>
-          <span className="flex gap-3">
-            {SHARES.map((share) => (
-              <button
-                key={share}
-                type="button"
-                onClick={() =>
-                  setAmount(toDecimalString((spendable * share) / 100n, input.decimals))
-                }
-                className="hover:text-ink hover:underline"
-              >
-                {share === 100n ? 'Max' : `${share}%`}
-              </button>
-            ))}
-          </span>
-        </div>
-      )}
+      {wallet &&
+        (spendable !== undefined ? (
+          <div className="mt-3 flex items-center justify-between text-muted">
+            <span>{formatAmount(toNumber(spendable, input.decimals))} available</span>
+            <span className="flex gap-3">
+              {SHARES.map((share) => (
+                <button
+                  key={share}
+                  type="button"
+                  onClick={() =>
+                    setAmount(toDecimalString((spendable * share) / 100n, input.decimals))
+                  }
+                  className="hover:text-ink hover:underline"
+                >
+                  {share === 100n ? 'Max' : `${share}%`}
+                </button>
+              ))}
+            </span>
+          </div>
+        ) : isBalanceError ? (
+          <QueryError message="Your balance did not load." onRetry={refetchBalance} />
+        ) : (
+          <div aria-busy className="mt-3 h-5 w-32 bg-raised" />
+        ))}
 
       <dl className="mt-5 space-y-2 border-t border-line pt-4">
         <div className="flex justify-between">
@@ -189,7 +196,7 @@ export function TradePanel({ mint, symbol, market }: Props) {
             disabled={!quote || isShort || swap.isPending}
           >
             {swap.isPending
-              ? 'Confirm in your wallet'
+              ? 'Waiting for confirmation'
               : isShort
                 ? `Not enough ${input.symbol}`
                 : (problem ?? `${side === 'buy' ? 'Buy' : 'Sell'} ${symbol}`)}

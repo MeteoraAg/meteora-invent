@@ -15,14 +15,14 @@ export function Activity({ mint, symbol }: { mint: string; symbol: string }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Trades');
   return (
     <section>
-      <div role="tablist" className="flex gap-5 pb-3">
+      <div role="group" aria-label="Activity" className="flex gap-5 pb-3">
         {TABS.map((name) => (
           <button
             key={name}
-            role="tab"
-            aria-selected={name === tab}
+            type="button"
+            aria-pressed={name === tab}
             onClick={() => setTab(name)}
-            className="text-display text-lg text-muted hover:text-ink aria-selected:text-ink"
+            className="text-display text-lg text-muted hover:text-ink aria-pressed:text-ink"
           >
             {name}
           </button>
@@ -45,16 +45,17 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
 
 function Trades({ mint, symbol }: { mint: string; symbol: string }) {
   const now = useNow(1_000);
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isError, refetch } = useQuery({
     queryKey: ['trades', mint],
     queryFn: ({ signal }) => fetchTrades(mint, signal),
     refetchInterval: 5_000,
   });
-  if (isError) {
-    return <QueryError message="The trades did not load." onRetry={refetch} />;
-  }
-  if (isPending) {
-    return <div aria-busy className="h-60 bg-raised" />;
+  if (!data) {
+    return isError ? (
+      <QueryError message="The trades did not load." onRetry={refetch} />
+    ) : (
+      <div aria-busy className="h-60 bg-raised" />
+    );
   }
   if (data.length === 0) {
     return <p className="border-t border-line py-6 text-muted">No trades yet.</p>;
@@ -98,16 +99,17 @@ function Trades({ mint, symbol }: { mint: string; symbol: string }) {
 }
 
 function Holders({ mint }: { mint: string }) {
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isError, refetch } = useQuery({
     queryKey: ['holders', mint],
     queryFn: ({ signal }) => fetchHolders(mint, signal),
     refetchInterval: 30_000,
   });
-  if (isError) {
-    return <QueryError message="The holders did not load." onRetry={refetch} />;
-  }
-  if (isPending) {
-    return <div aria-busy className="h-60 bg-raised" />;
+  if (!data) {
+    return isError ? (
+      <QueryError message="The holders did not load." onRetry={refetch} />
+    ) : (
+      <div aria-busy className="h-60 bg-raised" />
+    );
   }
   if (data.length === 0) {
     return <p className="border-t border-line py-6 text-muted">No holders yet.</p>;

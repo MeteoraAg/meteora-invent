@@ -2,7 +2,7 @@
 
 import { useConnect, useDisconnect } from '@solana/kit-plugin-wallet/react';
 import { useClient } from '@solana/react';
-import { useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import type { AppClient } from '@/lib/client';
 import { shortAddress } from '@/lib/format';
@@ -20,7 +20,12 @@ export function WalletButton() {
     return <ConnectWallet>Connect wallet</ConnectWallet>;
   }
   return (
-    <Button variant="outline" onClick={() => disconnect()} title="Disconnect">
+    <Button
+      variant="outline"
+      onClick={() => disconnect()}
+      title="Disconnect"
+      aria-label={`Disconnect wallet ${shortAddress(wallet.account.address)}`}
+    >
       <img src={wallet.wallet.icon} alt="" className="size-4" />
       {shortAddress(wallet.account.address)}
     </Button>
@@ -37,6 +42,7 @@ interface Props {
 export function ConnectWallet({ children, ...button }: Props) {
   const { wallets } = useWallet();
   const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   const { dispatchAsync: connect } = useConnect(useClient<AppClient>());
 
   const select = async (wallet: (typeof wallets)[number]) => {
@@ -57,11 +63,14 @@ export function ConnectWallet({ children, ...button }: Props) {
       </Button>
       <dialog
         ref={dialog}
+        aria-labelledby={titleId}
         onClick={({ target }) => target === dialog.current && dialog.current?.close()}
         className="m-auto w-80 rounded-mark border border-line bg-paper text-ink backdrop:bg-black/60"
       >
         <div className="p-5">
-          <h2 className="text-display text-lg">Connect a wallet</h2>
+          <h2 id={titleId} className="text-display text-lg">
+            Connect a wallet
+          </h2>
           {wallets.length === 0 && (
             <p className="mt-3 text-muted">
               No Solana wallet found in this browser. Install one, then reload the page.

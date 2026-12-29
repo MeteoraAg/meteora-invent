@@ -20,11 +20,18 @@ export const useToken = (mint: Address) =>
         return { info: await fetchTokenInfo(mint), listing };
       }
       const { name, symbol, icon, website, twitter, telegram } = listing.baseAsset;
-      const description = (await fetchDescription(mint, signal)) ?? undefined;
-      const info = { mint, name, symbol, image: icon, description, website, twitter, telegram };
+      const info = { mint, name, symbol, image: icon, website, twitter, telegram };
       return { info, listing };
     },
     refetchInterval: 10_000,
+  });
+
+export const useDescription = (mint: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['description', mint],
+    queryFn: ({ signal }) => fetchDescription(mint, signal),
+    enabled,
+    staleTime: Infinity,
   });
 
 export const useLaunchConfig = (address: Address | null) =>

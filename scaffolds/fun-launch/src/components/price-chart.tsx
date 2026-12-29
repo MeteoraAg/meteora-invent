@@ -34,8 +34,8 @@ interface Chart {
 }
 
 export function PriceChart({ mint }: { mint: string }) {
-  const [interval, setInterval] = useState<ChartInterval>('5_MINUTE');
-  const { data, isError, refetch } = useQuery({
+  const [interval, setCandleInterval] = useState<ChartInterval>('5_MINUTE');
+  const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['candles', mint, interval],
     queryFn: ({ signal }) => fetchCandles(mint, interval, signal),
     refetchInterval: 10_000,
@@ -80,7 +80,7 @@ export function PriceChart({ mint }: { mint: string }) {
           <button
             key={option}
             aria-pressed={option === interval}
-            onClick={() => setInterval(option)}
+            onClick={() => setCandleInterval(option)}
             className="h-8 rounded-mark px-2 text-muted hover:text-ink aria-pressed:bg-raised aria-pressed:font-semibold aria-pressed:text-ink"
           >
             {LABELS[option]}
@@ -89,6 +89,7 @@ export function PriceChart({ mint }: { mint: string }) {
       </div>
       <div className="relative h-96">
         <div ref={container} className="absolute inset-0" />
+        {isPending && <div aria-busy className="absolute inset-0 bg-raised" />}
         {data?.length === 0 && (
           <p className="absolute inset-0 grid place-items-center text-muted">No trades yet</p>
         )}

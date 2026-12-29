@@ -71,7 +71,7 @@ export interface Candle {
   volume: number;
 }
 
-async function request<Response>(path: string, init?: RequestInit): Promise<Response> {
+async function request<Body>(path: string, init?: RequestInit): Promise<Body> {
   const response = await fetch(`${API_URL}${path}`, init);
   if (!response.ok) {
     throw new Error(`Market data request failed with status ${response.status}`);

@@ -35,8 +35,9 @@ function describeFee({ poolFees }: PoolConfig): string {
   const { cliffFeeNumerator, firstFactor, secondFactor, thirdFactor, baseFeeMode } =
     poolFees.baseFee;
   const starting = feeNumeratorToBps(cliffFeeNumerator) / 100;
+  const dynamic = poolFees.dynamicFee.initialized ? ', plus a dynamic fee' : '';
   if (baseFeeMode === BaseFeeMode.RateLimiter) {
-    return formatPercent(starting);
+    return `${formatPercent(starting)}${dynamic}`;
   }
   const ending =
     calculateFeeSchedulerEndingBaseFeeBps(
@@ -46,9 +47,11 @@ function describeFee({ poolFees }: PoolConfig): string {
       Number(thirdFactor),
       baseFeeMode
     ) / 100;
-  return ending === starting
-    ? formatPercent(starting)
-    : `${formatPercent(starting)}, falling to ${formatPercent(ending)}`;
+  const base =
+    ending === starting
+      ? formatPercent(starting)
+      : `${formatPercent(starting)}, falling to ${formatPercent(ending)}`;
+  return `${base}${dynamic}`;
 }
 
 /** Only the permanently locked share stays in the pool for good, the rest can be withdrawn. */

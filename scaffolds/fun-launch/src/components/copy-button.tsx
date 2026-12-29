@@ -5,8 +5,12 @@ import { toast } from 'sonner';
 
 export function CopyButton({ value, children }: { value: string; children: ReactNode }) {
   const copy = async () => {
-    await navigator.clipboard.writeText(value);
-    toast.success('Copied');
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success('Copied');
+    } catch {
+      toast.error('Could not copy');
+    }
   };
   return (
     <button type="button" onClick={copy} title="Copy" className="hover:text-ink hover:underline">
