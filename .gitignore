@@ -57,8 +57,8 @@ Thumbs.db
 package-lock.json
 yarn.lock
 
-# Studio
-studio/keypair.json
-studio/baseMintKeypair.json
+# Proofs of a root escrow, written by Studio
+root-escrow-*.json
+
+# Written by earlier versions of Studio
 studio/data/kv_proofs/
-studio/data/whitelist_wallet.csv
