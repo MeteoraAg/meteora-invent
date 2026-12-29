@@ -18,5 +18,6 @@ minimumReleaseAgeExclude:
 # Patched releases of transitive dependencies with an advisory.
 overrides:
   cross-spawn@7: '^7.1.1'
+  minimatch@9: '^9.0.9'
   semver@6: '^6.3.2'
   semver@7: '^7.8.6'
