@@ -87,9 +87,12 @@ escrow.
 programs and pools:
 
 ```bash
-pnpm --filter @meteora-invent/studio localnet        # keep it running
+pnpm --filter @meteora-invent/studio localnet --rpc-url <mainnet RPC>   # keep it running
 pnpm studio airdrop-sol --rpc localnet --amount 100
 ```
+
+Without `--rpc-url` it copies from the public RPC. That is enough for a few commands or the tests of
+one product, but too slow for all of them.
 
 With the fork running, the localnet tests go through every product with new wallets:
 

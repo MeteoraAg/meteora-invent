@@ -28,6 +28,9 @@ pnpm --filter @meteora-invent/studio localnet       # a fork of mainnet, in the 
 pnpm --filter @meteora-invent/studio test:localnet  # after a change to a command
 ```
 
+By default the fork copies from the public RPC, which is too slow for the whole suite. Ask for an
+RPC URL and pass it to `localnet` as `--rpc-url <url>`, or test one product at a time.
+
 Pass a path to test one product: `node --import tsx --test tests/localnet/dlmm/pool.test.ts` in
 `studio`.
 

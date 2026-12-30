@@ -12,7 +12,7 @@
   "scripts": {
     "clean": "rm -rf node_modules .turbo",
     "lint": "eslint .",
-    "localnet": "surfpool start --network mainnet --no-tui --no-deploy --no-studio",
+    "localnet": "surfpool start --no-tui --no-deploy --no-studio",
     "test": "node --import tsx --test 'tests/unit/*.test.ts'",
     "test:localnet": "node --import tsx --test 'tests/localnet/**/*.test.ts'",
     "type-check": "tsc"

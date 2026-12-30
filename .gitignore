@@ -13,6 +13,7 @@ dist/
 .next/
 out/
 test-ledger/
+.surfpool/
 
 # Misc
 .DS_Store

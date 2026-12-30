@@ -120,4 +120,5 @@ pnpm studio airdrop-sol --rpc localnet --amount 100
 [Surfpool](https://github.com/solana-foundation/surfpool) runs a local copy of mainnet with its
 programs, pools and configs, and nothing on it has value. It is the best rehearsal for a mainnet
 action: run the full flow there with `--rpc localnet --send`, then ask before you repeat it on
-mainnet.
+mainnet. It copies from the public RPC, so add `--rpc-url <mainnet RPC>` to `localnet` if it is
+slow.
