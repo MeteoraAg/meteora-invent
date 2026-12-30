@@ -6,6 +6,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { commands } from '../../src/commands';
 import { inputProperties, parseInput, readConfig, variants } from '../../src/core/input';
+import { printHelp } from '../../src/core/output';
 import { NATIVE_MINT } from '../../src/core/token';
 
 const products = [...new Set(commands.map(({ product }) => product))];
@@ -27,6 +28,14 @@ describe('commands', () => {
           `${command.name} ${field}`
         );
       }
+    }
+  });
+
+  it('print readable help', (t) => {
+    const log = t.mock.method(console, 'log', () => {});
+    commands.forEach(printHelp);
+    for (const { arguments: args } of log.mock.calls) {
+      assert.doesNotMatch(args[0], /\[object Object\]|undefined|json\|json/);
     }
   });
 });

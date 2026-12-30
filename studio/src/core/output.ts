@@ -105,7 +105,8 @@ function placeholder(schema: JsonSchema): string {
     const literal = variant.const === undefined ? undefined : [variant.const];
     return variant.enum ?? literal ?? variant.format ?? variant.type ?? 'json';
   });
-  return ` <${values.map((value) => (value === 'object' || value === 'array' ? 'json' : value)).join('|')}>`;
+  const names = values.map((value) => (value === 'object' || value === 'array' ? 'json' : value));
+  return ` <${[...new Set(names)].join('|')}>`;
 }
 
 function note(command: Command, name: string, schema: JsonSchema): string {
@@ -113,7 +114,9 @@ function note(command: Command, name: string, schema: JsonSchema): string {
     return ' (required)';
   }
   const { default: value } = schema;
-  return value === undefined || value === null || value === false ? '' : ` (default ${value})`;
+  // An object only holds the defaults of its fields, which `schema` prints.
+  const hidden = value === undefined || value === false || typeof value === 'object';
+  return hidden ? '' : ` (default ${value})`;
 }
 
 const WRITE_FLAGS = new Set(['send', 'priority-fee', 'jito-tip']);
