@@ -213,7 +213,6 @@ const hasClaimable = ({ positionData }: LbPosition) =>
   positionData.rewardOne > 0n ||
   positionData.rewardTwo > 0n;
 
-/** Withdraws the share of the bins in the range, and claims and closes with `close`. */
 const withdraw = (
   dlmm: DLMM,
   owner: TransactionSigner,
@@ -259,10 +258,7 @@ const removeLiquidity = defineCommand({
   },
 });
 
-/**
- * The steps of a withdrawal, what they take from each bin, and what they send to the wallet without
- * the claims of a close.
- */
+/** The amounts leave out the fees and rewards that a close also claims. */
 export async function buildRemoval(
   context: Context,
   input: z.output<z.ZodObject<typeof removalInput>>

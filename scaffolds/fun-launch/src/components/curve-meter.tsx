@@ -1,6 +1,5 @@
 import { formatPercent } from '@/lib/format';
 
-/** How much of the bonding curve is sold. */
 export function CurveMeter({ percent, className = '' }: { percent: number; className?: string }) {
   const filled = Math.min(100, percent);
   return (

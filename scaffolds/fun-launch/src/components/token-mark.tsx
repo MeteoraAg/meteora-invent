@@ -8,7 +8,6 @@ interface Props {
   className?: string;
 }
 
-/** The icon of a token, or the first letter of its ticker when it has none or it does not load. */
 export function TokenMark({ symbol, icon, className = 'size-9' }: Props) {
   const [failedIcon, setFailedIcon] = useState<string>();
   const box = `${className} shrink-0 rounded-mark bg-raised`;

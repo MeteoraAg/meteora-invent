@@ -72,7 +72,6 @@ interface CreateTokenParams {
   updateAuthority: Address | null;
 }
 
-/** Creates an SPL token with Metaplex metadata and mints the whole supply to `owner`. */
 export async function getCreateTokenInstructions(
   { rpc }: Context,
   params: CreateTokenParams

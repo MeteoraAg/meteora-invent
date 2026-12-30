@@ -39,7 +39,6 @@ const UPDATE_AUTHORITY_NAMES = {
   [TokenAuthorityOption.PartnerUpdateAndMintAuthority]: 'partner-with-mint',
 };
 
-/** The accounts and parameters of a new config, with the wallet paying for it. */
 export async function prepareConfig(context: Context, input: ConfigInput) {
   const [wallet, config, [quoteDecimals]] = await Promise.all([
     context.wallet(),

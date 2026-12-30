@@ -19,7 +19,6 @@ function causesOf(error: unknown): Error[] {
   return causes;
 }
 
-/** The reason a transaction failed, in words for the person who sent it. */
 export function describeSendError(error: unknown): string {
   const causes = causesOf(error);
   // An RPC rejects and cancels too, so only the errors of the wallet count.
@@ -40,7 +39,6 @@ export function describeSendError(error: unknown): string {
 /** What an RPC answers to a wrong URL, to a key that does not allow this site, or to any browser. */
 const REFUSED_STATUSES = [401, 403, 404, 405];
 
-/** The reason a read failed. */
 export function describeLoadError(error: Error): string {
   if (
     isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR) &&

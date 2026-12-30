@@ -9,7 +9,6 @@ import { address } from '../../core/schema';
 import { SOL_DECIMALS } from '../../core/token';
 import { createClient, loadPool, pool, role, walletAs, type LoadedPool } from './shared';
 
-/** The migration fee and how the program splits it between partner and creator. */
 function migrationFee({ config }: LoadedPool) {
   const { migrationQuoteThreshold, migrationFeePercentage } = config;
   const total =

@@ -1,6 +1,5 @@
 import { createToken, createWallet } from '../harness';
 
-/** A wallet with two tokens. */
 export async function createTokens() {
   const wallet = await createWallet();
   const baseMint = await createToken(wallet, 'BASE');

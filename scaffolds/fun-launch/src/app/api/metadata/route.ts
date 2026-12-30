@@ -5,7 +5,6 @@ import { store, StorageNotConfiguredError } from '@/lib/storage';
 
 const MAX_BODY_BYTES = MAX_IMAGE_BYTES + 16 * 1024;
 
-/** Stores the image and the metadata JSON of a new token and returns the URI to launch it with. */
 export async function POST(request: Request) {
   if (Number(request.headers.get('content-length') ?? Infinity) > MAX_BODY_BYTES) {
     return NextResponse.json({ error: 'The image is larger than 2 MB' }, { status: 413 });

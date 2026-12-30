@@ -115,7 +115,7 @@ export function describeSchedule(schedule: VestingSchedule, decimals: number) {
   };
 }
 
-/** What is claimable, claimed and still locked at `now`. A cancelled lock stopped unlocking. */
+/** A cancelled lock unlocks nothing after its cancellation. */
 export function describeBalances(state: Escrow, decimals: number, now: bigint) {
   const total = totalOf(state);
   const cancelled = state.cancelledAt !== 0n;

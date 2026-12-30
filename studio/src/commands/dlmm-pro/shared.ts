@@ -164,7 +164,6 @@ export function tickAtOrAbove(grid: PriceGrid, price: string): number {
   return tick.div(grid.tickSpacing).ceil().toNumber() * grid.tickSpacing;
 }
 
-/** The ranges of a shape over the price range of the input. */
 export function buildShape(
   { grid, state }: Pick<LoadedPool, 'grid' | 'state'>,
   input: z.output<z.ZodObject<typeof shapeInput>>

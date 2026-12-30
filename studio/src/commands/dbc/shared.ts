@@ -57,7 +57,6 @@ export async function loadPool(context: Context, poolAddress: Address): Promise<
   };
 }
 
-/** The wallet, checked to be the partner or the creator that the pool pays. */
 export async function walletAs(
   context: Context,
   { state, config }: LoadedPool,

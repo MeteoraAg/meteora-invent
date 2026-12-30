@@ -49,13 +49,12 @@ interface ZapOut {
   close: boolean;
 }
 
-/** A token of the pool and what the withdrawal sends of it to the wallet. */
 interface Withdrawal {
   mint: Account<Mint>;
+  /** What reaches the wallet, after any transfer fee of the mint. */
   amount: bigint;
 }
 
-/** How a pool quotes and runs the swap of a zap out. */
 interface SwapPool {
   quote(inputMint: Address, amountIn: bigint): bigint | Promise<bigint>;
   zapOut(params: Omit<ZapOutThroughDlmmProParams, 'poolAddress'>): Promise<ZapInstructionsResponse>;
@@ -64,7 +63,6 @@ interface SwapPool {
 const cannotSwapAll = () =>
   invalidInput('The pool cannot swap all of the withdrawal. Lower --bps, or withdraw both tokens');
 
-/** The bin arrays as the withdrawal leaves them. */
 function withdrawFromBinArrays(
   binArrays: BinArrayAccount[],
   withdrawn: { binId: number; amountX: bigint; amountY: bigint }[]

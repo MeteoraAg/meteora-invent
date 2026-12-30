@@ -38,7 +38,6 @@ interface Props {
   className?: string;
 }
 
-/** Opens the list of installed wallets. */
 export function ConnectWallet({ children, ...button }: Props) {
   const { wallets } = useWallet();
   const dialog = useRef<HTMLDialogElement>(null);

@@ -9,7 +9,6 @@ import { toNumber } from './amount';
 import { formatAmount, formatPercent } from './format';
 import type { LaunchConfig } from './market';
 
-/** The terms of every token that launches with a config, as label and value. */
 export function describeTerms(launch: LaunchConfig): [label: string, value: string][] {
   const { config, quoteDecimals, quoteSymbol } = launch;
   const supply = toNumber(config.preMigrationTokenSupply, config.tokenDecimal);

@@ -146,7 +146,6 @@ function toPoolFees(input: Parameters): PoolFeesParams {
   };
 }
 
-/** The price bounds of a pool with these parameters. A compounding pool has none. */
 function priceRange(input: Parameters, base: Token, quote: Token) {
   const { collectFeeIn, minPrice, maxPrice } = input;
   if (collectFeeIn === 'compounding' && (minPrice || maxPrice)) {

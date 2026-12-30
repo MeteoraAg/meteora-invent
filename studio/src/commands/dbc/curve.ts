@@ -413,7 +413,7 @@ function buildParameters(input: ConfigInput, quoteDecimals: number): ConfigParam
   }
 }
 
-/** Builds the curve and runs the SDK checks on it, so that a config that cannot exist says why. */
+/** Runs the checks of the SDK, so that an impossible config fails with the reason. */
 export function toConfigParameters(
   input: ConfigInput,
   quoteDecimals: number,

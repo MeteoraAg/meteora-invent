@@ -22,7 +22,6 @@ function readConfig() {
   return { client, bucket: S3_BUCKET, publicUrl: S3_PUBLIC_URL.replace(/\/$/, '') };
 }
 
-/** Stores an object that never changes and returns its public URL. */
 export async function store(key: string, body: Uint8Array | string, contentType: string) {
   const { client, bucket, publicUrl } = readConfig();
   await client.send(
@@ -31,6 +30,7 @@ export async function store(key: string, body: Uint8Array | string, contentType:
       Key: key,
       Body: body,
       ContentType: contentType,
+      // Every key has a random ID, so an object never changes.
       CacheControl: 'public, max-age=31536000, immutable',
     })
   );
