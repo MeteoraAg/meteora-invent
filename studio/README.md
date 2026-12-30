@@ -14,17 +14,20 @@ pnpm studio generate-keypair
 pnpm studio airdrop-sol
 ```
 
-`generate-keypair` writes `studio/keypair.json`, or imports the base58 key in `PRIVATE_KEY`. It
-never overwrites a file. Devnet is the default network.
+`generate-keypair` creates a wallet and saves its key as `PRIVATE_KEY` in `studio/.env`. To use a
+wallet you already have, paste its secret key there instead. Devnet is the default network.
 
-| Setting      | Flag             | In `.env`               | Default          |
-| ------------ | ---------------- | ----------------------- | ---------------- |
-| RPC          | `--rpc`          | `RPC_URL`               | `devnet`         |
-| Keypair file | `--keypair`      | `KEYPAIR_PATH`          | `keypair.json`   |
-| Priority fee | `--priority-fee` | `PRIORITY_FEE_LAMPORTS` | `20000` lamports |
+| Setting      | In `.env`               | Flag for one command | Default          |
+| ------------ | ----------------------- | -------------------- | ---------------- |
+| Wallet       | `PRIVATE_KEY`           | `--keypair <file>`   |                  |
+| RPC          | `RPC_URL`               | `--rpc`              | `devnet`         |
+| Priority fee | `PRIORITY_FEE_LAMPORTS` | `--priority-fee`     | `20000` lamports |
 
 `--rpc` takes `mainnet`, `devnet`, `localnet` or a URL. Use an RPC of your own on mainnet, because
 the public one is rate limited.
+
+`--keypair` runs one command with another wallet, such as the creator of a pool. Create its file
+with `pnpm studio generate-keypair --keypair <file>`.
 
 ## Find a command
 
@@ -52,7 +55,7 @@ A command that changes state simulates its transactions and shows what the walle
 receive. Add `--send` to send them. The new addresses in a simulation are placeholders, so use the
 ones from the run with `--send`.
 
-`--wallet <address>` reads or simulates for a wallet without its keypair.
+`--wallet <address>` reads or simulates for a wallet without its key.
 
 ## In scripts
 

@@ -1,10 +1,9 @@
 import { resolve } from 'node:path';
 import {
-  createKeyPairSignerFromBytes,
   generateKeyPairSigner,
-  getBase58Encoder,
   lamports,
   writeKeyPairSigner,
+  type KeyPairSigner,
   type Rpc,
   type RequestAirdropApi,
 } from '@solana/kit';
@@ -13,7 +12,7 @@ import { z } from 'zod';
 import { toBaseUnits, toUiAmount } from '../core/amount';
 import { defineCommand } from '../core/command';
 import { invalidInput, StudioError } from '../core/errors';
-import { loadKeypair } from '../core/keypair';
+import { loadKeypair, savePrivateKey } from '../core/keypair';
 import { metadataFields, resolveMetadataUri } from '../core/metadata';
 import { address, amount, integer } from '../core/schema';
 import { getCreateTokenInstructions, SOL_DECIMALS, TOKEN_PROGRAM } from '../core/token';
@@ -22,33 +21,28 @@ const generateKeypair = defineCommand({
   name: 'generate-keypair',
   product: 'wallet',
   access: 'read',
-  summary: 'Create the keypair file of the wallet, or import PRIVATE_KEY from studio/.env into it',
+  summary:
+    'Create a wallet and save its key as PRIVATE_KEY in studio/.env, or in the --keypair file',
   input: z.strictObject({}),
-  async run({ settings }) {
-    const secret = process.env.PRIVATE_KEY;
-    const signer = secret ? await importSecret(secret) : await generateKeyPairSigner(true);
-    try {
-      await writeKeyPairSigner(signer, settings.keypairPath);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
-        throw error;
-      }
-      throw invalidInput(
-        `${settings.keypairPath} already exists. Move it away, or pass --keypair with a new path`
-      );
+  async run({ settings: { envPath, keypairPath } }) {
+    const signer = await generateKeyPairSigner(true);
+    if (keypairPath) {
+      await writeKeypairFile(signer, keypairPath);
+    } else {
+      await savePrivateKey(envPath, signer);
     }
-    return { address: signer.address, keypair: settings.keypairPath };
+    return { address: signer.address, savedTo: keypairPath ?? envPath };
   },
 });
 
-async function importSecret(secret: string) {
+async function writeKeypairFile(signer: KeyPairSigner, path: string) {
   try {
-    const bytes = secret.trim().startsWith('[')
-      ? Uint8Array.from(JSON.parse(secret))
-      : getBase58Encoder().encode(secret.trim());
-    return await createKeyPairSignerFromBytes(bytes, true);
-  } catch {
-    throw invalidInput('PRIVATE_KEY is not a base58 or JSON secret key');
+    await writeKeyPairSigner(signer, path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+      throw error;
+    }
+    throw invalidInput(`${path} already exists. Pass --keypair with a new path`);
   }
 }
 

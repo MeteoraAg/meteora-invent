@@ -6,7 +6,7 @@ import {
   type TransactionSigner,
 } from '@solana/kit';
 import { invalidInput, StudioError } from './errors';
-import { loadKeypair } from './keypair';
+import { loadWallet } from './keypair';
 import { createRpc } from './rpc';
 import type { Settings } from './settings';
 import { sendSteps, type Step, type TransactionReport } from './transaction';
@@ -39,16 +39,17 @@ export async function createContext(settings: Settings): Promise<Context> {
     network: await detectNetwork(rpc, settings.rpcUrl),
     settings,
     transactions: [],
-    wallet: () => loadWallet(settings),
+    wallet: () => getWallet(settings),
     send: (...steps) => sendSteps(context, steps),
     log: (message) => console.error(message),
   };
   return context;
 }
 
-async function loadWallet({ walletAddress, keypairPath }: Settings): Promise<TransactionSigner> {
+async function getWallet(settings: Settings): Promise<TransactionSigner> {
+  const { walletAddress } = settings;
   if (!walletAddress) {
-    return loadKeypair(keypairPath);
+    return loadWallet(settings);
   }
   if (!isAddress(walletAddress)) {
     throw invalidInput(`--wallet expects a base58 Solana address, received "${walletAddress}"`);

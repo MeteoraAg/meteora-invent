@@ -17,7 +17,9 @@ To act on Meteora or to write code against its SDKs, read `skills/meteora/SKILL.
 - Add a package to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`.
 
 `studio/.env` can hold the key of a real wallet. When you try a command, pass a wallet and a network
-of your own: `RPC_URL=localnet PRIVATE_KEY= KEYPAIR_PATH=<absolute path to a new file>`.
+of your own: `PRIVATE_KEY= pnpm studio <command> --rpc localnet --keypair <file>`. The empty
+`PRIVATE_KEY` makes a command without `--keypair` fail instead of using that wallet.
+`pnpm studio generate-keypair --keypair <file>` creates the file.
 
 ## Check your work
 

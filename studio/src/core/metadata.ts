@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Context } from './context';
 import { invalidInput } from './errors';
 import { MAX_UPLOAD_BYTES, uploadToIrys } from './irys';
-import { loadKeypair } from './keypair';
+import { loadWallet } from './keypair';
 
 const IMAGE_TYPES: Record<string, string> = {
   '.gif': 'image/gif',
@@ -47,7 +47,7 @@ export async function resolveMetadataUri(context: Context, metadata: Metadata): 
     return DRY_RUN_URI;
   }
 
-  const signer = await loadKeypair(context.settings.keypairPath);
+  const signer = await loadWallet(context.settings);
   let imageUrl = image;
   if (imageFile) {
     context.log(`Uploading ${basename(image)} to Irys`);

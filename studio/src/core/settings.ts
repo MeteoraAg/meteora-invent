@@ -14,7 +14,9 @@ const CLUSTER_URLS: Record<string, string> = {
 
 export interface Settings {
   rpcUrl: string;
-  keypairPath: string;
+  envPath: string;
+  privateKey?: string;
+  keypairPath?: string;
   walletAddress?: string;
   priorityFeeLamports: bigint;
   jitoTipLamports?: bigint;
@@ -27,7 +29,7 @@ export function loadSettings(flags: GlobalFlags): Settings {
   if (existsSync(envPath)) {
     process.loadEnvFile(envPath);
   }
-  const { RPC_URL, KEYPAIR_PATH, PRIORITY_FEE_LAMPORTS } = process.env;
+  const { RPC_URL, PRIVATE_KEY, PRIORITY_FEE_LAMPORTS } = process.env;
 
   const rpc = flags.rpc || RPC_URL || 'devnet';
   const rpcUrl = CLUSTER_URLS[rpc] ?? rpc;
@@ -35,14 +37,14 @@ export function loadSettings(flags: GlobalFlags): Settings {
     throw invalidInput(`--rpc expects a URL, mainnet, devnet or localnet, received "${rpc}"`);
   }
   if (flags.wallet && flags.send) {
-    throw invalidInput('--wallet has no keypair to sign with, use --keypair together with --send');
+    throw invalidInput('--wallet is only an address and cannot sign. Leave it out to send');
   }
 
   return {
     rpcUrl,
-    keypairPath: flags.keypair
-      ? resolve(flags.keypair)
-      : resolve(STUDIO_ROOT, KEYPAIR_PATH || 'keypair.json'),
+    envPath,
+    privateKey: PRIVATE_KEY,
+    keypairPath: flags.keypair ? resolve(flags.keypair) : undefined,
     walletAddress: flags.wallet,
     priorityFeeLamports: lamports(
       '--priority-fee',

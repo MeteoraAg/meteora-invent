@@ -12,17 +12,20 @@ pnpm studio airdrop-sol
 ```
 
 Run every command from the root of the repository. `pnpm studio list wallet` has the commands for
-balances and for creating an SPL token. `generate-keypair` writes a new keypair to
-`studio/keypair.json` and never overwrites a file. To use an existing wallet, pass its file with
-`--keypair`, or set `KEYPAIR_PATH`.
+balances and for creating an SPL token. `generate-keypair` creates a wallet, saves its key as
+`PRIVATE_KEY` in `studio/.env` and prints only the address. It never replaces a key. To use an
+existing wallet, the user pastes its secret key there themselves.
+
+`--keypair <file>` runs one command with another wallet, such as the creator of a pool.
+`generate-keypair --keypair <file>` creates that file.
 
 Settings come from the flag first, then the environment, then `studio/.env`.
 
-| Setting      | Flag             | Environment             | Default               |
-| ------------ | ---------------- | ----------------------- | --------------------- |
-| RPC          | `--rpc`          | `RPC_URL`               | `devnet`              |
-| Keypair file | `--keypair`      | `KEYPAIR_PATH`          | `studio/keypair.json` |
-| Priority fee | `--priority-fee` | `PRIORITY_FEE_LAMPORTS` | `20000` lamports      |
+| Setting      | Flag               | Environment             | Default          |
+| ------------ | ------------------ | ----------------------- | ---------------- |
+| RPC          | `--rpc`            | `RPC_URL`               | `devnet`         |
+| Wallet       | `--keypair <file>` | `PRIVATE_KEY`           |                  |
+| Priority fee | `--priority-fee`   | `PRIORITY_FEE_LAMPORTS` | `20000` lamports |
 
 `--rpc` takes `mainnet`, `devnet`, `localnet` or a URL. The public endpoints are rate limited, and
 sending on mainnet through them is unreliable: ask the user for an RPC URL of their own. It often
@@ -47,7 +50,7 @@ with `--config`; flags override it.
 `studio/config/<product>.jsonc` has a commented example of every command. Copy the block you need
 into a file of your own, since the examples are tracked by git. Pass amounts and prices as strings.
 
-`--wallet <address>` reads or simulates for an address without its keypair, for example to list the
+`--wallet <address>` reads or simulates for an address without its key, for example to list the
 positions of another wallet. It cannot be combined with `--send`.
 
 ## Output

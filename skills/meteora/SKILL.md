@@ -2,7 +2,7 @@
 name: meteora
 description: "Act on Meteora, the liquidity layer of Solana, or write TypeScript against its SDKs. Launch a token on a bonding curve (DBC) and migrate it, create DAMM v2, DLMM and DLMM Pro pools, open, fund, rebalance, lock and close liquidity positions, swap and quote, place limit orders, claim fees and rewards, zap in and out of a position with one token, lock tokens on a vesting schedule (Meteora Lock), and build launchpads, bots and backends with @solana/kit. Use for any request that names Meteora, meteora-invent, DBC, DLMM, DLMM Pro, DAMM v2, Meteora Lock or Zap, or a pool, position or token launch on Meteora."
 license: MIT
-compatibility: "Node.js 22.12+ and pnpm 10+ for the Studio CLI. Needs network access to a Solana RPC, and a funded keypair file to send transactions."
+compatibility: "Node.js 22.12+ and pnpm 10+ for the Studio CLI. Needs network access to a Solana RPC, and a funded wallet to send transactions."
 metadata: {"version": "3.0.0", "author": "MeteoraAg", "openclaw": {"emoji": "🌊", "homepage": "https://github.com/MeteoraAg/meteora-invent", "requires": {"anyBins": ["pnpm", "npm"]}}, "hermes": {"category": "defi", "tags": ["solana", "meteora", "defi", "liquidity", "token-launch"]}}
 ---
 
@@ -64,9 +64,9 @@ locks, and those addresses never exist.
 Ask for what the request leaves open, and use what the user already said:
 
 - **Network.** Default to devnet, or to a local fork of mainnet. Mainnet needs an explicit request.
-- **Wallet.** The path of a keypair file. Never ask for a private key or a seed phrase, never print
-  one, and never read a keypair file or `.env` into the conversation. If the user pastes a key, tell
-  them to move the funds to a new wallet.
+- **Wallet.** The one in `studio/.env`, which the user fills in, or the path of a keypair file. Never
+  ask for a private key or a seed phrase, never print one, and never read a keypair file or `.env`
+  into the conversation. If the user pastes a key, tell them to move the funds to a new wallet.
 - **Amounts.** Studio takes token units (`1.5` is 1.5 SOL), the SDKs take base units as `bigint`.
 - **Addresses.** Every recipient, creator, fee claimer and leftover receiver comes from the user.
   Repeat it back in full.

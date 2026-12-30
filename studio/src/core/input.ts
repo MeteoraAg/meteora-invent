@@ -13,8 +13,8 @@ export const GLOBAL_FLAGS = {
     description: 'Send the transactions. Without it they are only simulated',
   },
   rpc: { type: 'string', description: 'RPC URL, or mainnet, devnet or localnet' },
-  keypair: { type: 'string', description: 'Path to the keypair file of the wallet' },
-  wallet: { type: 'string', description: 'Address to read or simulate for, without its keypair' },
+  keypair: { type: 'string', description: 'Keypair file of the wallet, instead of PRIVATE_KEY' },
+  wallet: { type: 'string', description: 'Address to read or simulate for, without its key' },
   config: {
     type: 'string',
     description: 'JSONC file with the input, under the name of the command',
