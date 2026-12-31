@@ -1,0 +1,130 @@
+{
+  "dlmm-create-pool": {
+    "baseMint": "<base mint>",
+    "quoteMint": "So11111111111111111111111111111111111111112",
+    // Quote tokens per base token
+    "initialPrice": "0.0001",
+    // "preset" needs a public preset with this bin step and base fee
+    "type": "launch",
+    "binStep": 100,
+    "baseFeeBps": 100,
+    "collectFeeIn": "quote",
+    "activationType": "timestamp",
+    "creatorCanDisable": false
+  },
+
+  "dlmm-get-pool": { "pool": "<pool>" },
+
+  "dlmm-get-quote": {
+    "pool": "<pool>",
+    "inputMint": "So11111111111111111111111111111111111111112",
+    "amountIn": "0.1"
+  },
+
+  // "amountOut" instead of "amountIn" buys an exact amount
+  "dlmm-swap": {
+    "pool": "<pool>",
+    "inputMint": "So11111111111111111111111111111111111111112",
+    "amountIn": "0.1",
+    "slippageBps": 100
+  },
+
+  "dlmm-sync-price": { "pool": "<pool>", "price": "0.0001" },
+
+  "dlmm-increase-oracle-length": { "pool": "<pool>", "length": 100 },
+
+  "dlmm-set-pool-status": { "pool": "<pool>", "enabled": true },
+
+  "dlmm-get-positions": { "pool": "<pool>" },
+
+  "dlmm-open-position": {
+    "pool": "<pool>",
+    "amountX": "1000",
+    "amountY": "0.1",
+    "minPrice": "0.00008",
+    "maxPrice": "0.000125",
+    // spot, curve or bid-ask
+    "strategy": "spot",
+    "slippageBps": 100
+  },
+
+  // "position" is only needed when the wallet has several positions on the pool
+  "dlmm-add-liquidity": {
+    "pool": "<pool>",
+    "position": "<position>",
+    "amountX": "1000",
+    "amountY": "0.1"
+  },
+
+  "dlmm-remove-liquidity": {
+    "pool": "<pool>",
+    "position": "<position>",
+    // Claims the fees and rewards and closes the position
+    "close": true
+  },
+
+  "dlmm-close-position": { "pool": "<pool>", "position": "<position>" },
+
+  "dlmm-claim-fees": { "pool": "<pool>" },
+
+  "dlmm-rebalance-position": {
+    "pool": "<pool>",
+    "position": "<position>",
+    "strategy": "spot",
+    "slippageBps": 100
+  },
+
+  "dlmm-increase-position-length": {
+    "pool": "<pool>",
+    "position": "<position>",
+    "minPrice": "0.00005",
+    "maxPrice": "0.0002"
+  },
+
+  "dlmm-decrease-position-length": {
+    "pool": "<pool>",
+    "position": "<position>",
+    "minPrice": "0.00008",
+    "maxPrice": "0.000125"
+  },
+
+  "dlmm-set-permissionless-claim": {
+    "pool": "<pool>",
+    "position": "<position>",
+    "enabled": true
+  },
+
+  "dlmm-get-limit-orders": { "pool": "<pool>" },
+
+  "dlmm-place-limit-order": {
+    "pool": "<pool>",
+    // An ask sells the base token, a bid buys it with the quote token
+    "side": "ask",
+    "orders": [
+      { "price": "0.00012", "amount": "500" },
+      { "price": "0.00015", "amount": "500" }
+    ]
+  },
+
+  // Or "all": true
+  "dlmm-cancel-limit-order": {
+    "pool": "<pool>",
+    "limitOrder": "<limit order>"
+  },
+
+  // Both seed commands need a launch pool that has not activated yet
+  "dlmm-seed-liquidity-lfg": {
+    "pool": "<pool>",
+    "seedAmount": "1000000",
+    "minPrice": "0.0001",
+    "maxPrice": "0.001",
+    "curvature": 0.6,
+    "lockReleasePoint": 0
+  },
+
+  "dlmm-seed-liquidity-single-bin": {
+    "pool": "<pool>",
+    "seedAmount": "1000000",
+    "price": "0.0001"
+  }
+}

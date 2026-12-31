@@ -1,0 +1,97 @@
+{
+  "dbc-get-config": { "poolConfig": "<pool config>" },
+
+  "dbc-create-config": {
+    "quoteMint": "So11111111111111111111111111111111111111112",
+    // "market-cap", "two-segments", "mid-price" and "liquidity-weights" take "initialMarketCap" and
+    // "migrationMarketCap" in quote tokens, "custom-prices" takes "prices"
+    "curve": {
+      "type": "supply-on-migration",
+      "percentageSupplyOnMigration": 20,
+      "migrationQuoteThreshold": "85"
+    },
+    "token": {
+      "type": "spl",
+      "decimals": 6,
+      "totalSupply": "1000000000",
+      // "immutable", "creator" or "partner"
+      "updateAuthority": "immutable",
+      "leftover": "0"
+    },
+    "fees": {
+      // Or { "mode": "exponential", "startingFeeBps": 5000, "endingFeeBps": 100, "periods": 60, "duration": 600 }
+      "tradingFee": { "mode": "fixed", "feeBps": 100 },
+      "dynamicFee": true,
+      "collectFeeIn": "quote",
+      "creatorTradingFeePercentage": 50,
+      "poolCreationFee": "0"
+    },
+    "migration": {
+      "poolFee": { "feeBps": 100, "collectFeeIn": "quote", "dynamicFee": true },
+      "feePercentage": 0,
+      "creatorFeePercentage": 0
+    },
+    // All percentages add up to 100. "vesting" takes: percentage, bpsPerPeriod, periods,
+    // cliffDuration and duration
+    "liquidity": {
+      "partner": { "percentage": 0, "permanentlyLockedPercentage": 50 },
+      "creator": { "percentage": 0, "permanentlyLockedPercentage": 50 }
+    }
+    // "creatorVesting": { "amount": "50000000", "periods": 12, "duration": 31536000 }
+  },
+
+  // Or "newConfig" with the settings of dbc-create-config, to create both at once
+  "dbc-create-pool": {
+    "poolConfig": "<pool config>",
+    "name": "My Token",
+    "symbol": "MINE",
+    // Or "image" with "description", "website", "twitter" and "telegram"
+    "uri": "https://example.com/token.json",
+    "buyAmount": "1"
+  },
+
+  // Or "baseMint" instead of "pool"
+  "dbc-get-pool": { "pool": "<pool>" },
+
+  "dbc-get-quote": {
+    "pool": "<pool>",
+    "inputMint": "So11111111111111111111111111111111111111112",
+    "amountIn": "0.1"
+  },
+
+  // "amountOut" instead of "amountIn" buys or sells an exact amount
+  "dbc-swap": {
+    "pool": "<pool>",
+    "inputMint": "So11111111111111111111111111111111111111112",
+    "amountIn": "0.1",
+    "slippageBps": 100
+  },
+
+  "dbc-migrate-to-damm-v2": { "pool": "<pool>" },
+
+  // "as" is "partner" or "creator"
+  "dbc-claim-trading-fee": { "pool": "<pool>", "as": "partner" },
+
+  "dbc-withdraw-surplus": { "pool": "<pool>", "as": "partner" },
+
+  "dbc-withdraw-migration-fee": { "pool": "<pool>", "as": "partner" },
+
+  "dbc-claim-pool-creation-fee": { "pool": "<pool>" },
+
+  "dbc-withdraw-leftover": { "pool": "<pool>" },
+
+  "dbc-transfer-pool-creator": { "pool": "<pool>", "newCreator": "<wallet>" },
+
+  "dbc-create-partner-metadata": {
+    "name": "My Launchpad",
+    "website": "https://example.com",
+    "logo": "https://example.com/logo.png"
+  },
+
+  "dbc-create-pool-metadata": {
+    "pool": "<pool>",
+    "name": "My Project",
+    "website": "https://example.com",
+    "logo": "https://example.com/logo.png"
+  }
+}

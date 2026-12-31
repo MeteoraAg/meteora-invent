@@ -1,57 +1,37 @@
-# Scaffolds — Building Launchpad UIs
+# Launchpad site
 
-meteora-invent ships production-ready frontend templates under `scaffolds/` for the BUILD
-path when the user wants a **launchpad or token site**, not just on-chain actions.
+`scaffolds/fun-launch` in [meteora-invent](https://github.com/MeteoraAg/meteora-invent) is a token
+launchpad to build on: a board of tokens, a page to launch one, and a page per token with a chart,
+trades, holders and a trade panel. It uses Next.js with the App Router, Tailwind CSS and
+`@solana/kit`. Tokens trade on their bonding curve, and in their DAMM v2 pool after they graduate.
 
-## fun-launch (`scaffolds/fun-launch`)
+## Set up
 
-Next.js (pages router) + Tailwind token launchpad on **DBC**: explore page, token pages
-(TradingView chart, txs/holders tables), trading terminal, pool creation page.
+1. Create the DBC config that every token of the site launches with. It sets the curve, the fees and
+   who earns them, and it is permanent, so go through the intake in [dbc.md](dbc.md) with the user.
+   Send it on mainnet with `dbc-create-config` and keep the `poolConfig` it prints.
+2. Create an S3-compatible bucket with public reads, such as Cloudflare R2, for images and metadata.
+3. Copy `.env.example` to `.env` in `scaffolds/fun-launch` and fill it in. `NEXT_PUBLIC_RPC_URL` has
+   to be an endpoint that accepts requests from browsers.
+4. Run `pnpm scaffold dev` from the root and open `http://localhost:3000`.
 
-```bash
-git clone https://github.com/MeteoraAg/meteora-invent && cd meteora-invent
-pnpm install
-cd scaffolds/fun-launch
-cp .env.example .env    # fill in, then:
-pnpm dev
-```
+The board shows the tokens of the config. Without `NEXT_PUBLIC_POOL_CONFIG_KEY` it shows every DBC
+token and launching is off, which is enough to look at the design.
 
-Required `.env`:
+## Where to change what
 
-| Var | Purpose |
-|---|---|
-| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_ACCOUNT_ID` / `R2_BUCKET` | Cloudflare R2 bucket for token image + metadata uploads |
-| `RPC_URL` | Solana RPC endpoint |
-| `POOL_CONFIG_KEY` | The DBC **config account** new pools launch on |
+| To change                                  | Edit                                                  |
+| ------------------------------------------ | ----------------------------------------------------- |
+| Name, description, RPC and config          | `src/lib/site.ts`                                     |
+| Colors, type and corner radius             | The theme in `src/app/globals.css`                    |
+| The launch form and its limits             | `src/components/launch-form.tsx`, `src/lib/launch.ts` |
+| Quotes and swaps                           | `src/lib/market.ts`, `src/components/trade-panel.tsx` |
+| Priority fee and transaction version       | `src/lib/client.ts`                                   |
+| Where prices, trades and holders come from | `src/lib/market-data.ts`                              |
+| Where images and metadata are stored       | `src/lib/storage.ts`, `src/app/api/metadata/route.ts` |
 
-`POOL_CONFIG_KEY` comes from creating a DBC config first — ACT path `dbc-create-config`
-(intake contract in `dbc.md`), or SDK `client.partner.createConfig`. The scaffold's
-launch flow creates pools on that config; a launchpad operator is the **partner**
-(fee claimer) for every token launched through it.
+Every read is a query, in `src/lib/queries.ts` or next to its component, and has a loading, an error
+and an empty state. Keep that for new data.
 
-Working on the scaffold — layout:
-- Pages: `index.tsx` (explore), `token/` (token detail: chart, txs, holders),
-  `create-pool.tsx` (launch flow), `_app.tsx`; API routes: `api/upload.ts` (R2
-  image/metadata upload), `api/send-transaction.ts`.
-- Components: `Explore/`, `Token*` (Card/Chart/Header/Age), `AdvancedTradingView/`,
-  `Terminal/` (trading UI), `CreatePoolButton.tsx`, `Table/`, plus `contexts/`, `hooks/`,
-  `lib/`, `constants/`.
-- Env vars actually read by the code: `RPC_URL`, `POOL_CONFIG_KEY` /
-  `NEXT_PUBLIC_POOL_CONFIG_KEY`, and the `R2_*` credentials (upload route only).
-
-Wallet handling in the UI uses standard Solana wallet-adapter patterns
-(`wallets-and-txs.md` §Browser); on-chain logic goes through the DBC SDK (see `dbc.md` —
-the same version fences apply to frontend code).
-
-Transfer-hook launches are configured in the **studio config** (`dbcConfig.transferHookProgram`
-+ `dbcPool.transferHookProgram`), not in the scaffold.
-
-## Custom frontends
-
-For custom apps skip the scaffold and use the SDK reference packs directly. Typical
-launchpad building blocks:
-- Launch: `client.partner.createConfigAndPoolWithFirstBuy` (two txs — bundle for snipe
-  protection) or scaffold-style pool-on-existing-config.
-- Trade UI: `swapQuote`/`swap` per `dbc.md`; after graduation, route to DAMM v2 (`damm-v2.md`).
-- Progress bar: `client.state.getPoolQuoteTokenCurveProgress(pool)`.
-- Discovery/charts: REST APIs (`data-and-apis.md`).
+Before the site goes live, add rate limiting to the metadata route, restrict the RPC key to the
+domain, and test a launch, a buy and a sell with a small amount.

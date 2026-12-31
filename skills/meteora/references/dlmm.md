@@ -1,157 +1,136 @@
-# DLMM — Dynamic Liquidity Market Maker
+# DLMM
 
-> **Source of truth:** `@meteora-ag/dlmm@1.9.14` (github.com/MeteoraAg/dlmm-sdk, TS client in
-> `ts-client/`) — as of 2026-08-01.
-> Program ID (mainnet **and** devnet): `LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo`
-> Deps: web3.js v1 (^1.91), Anchor 0.31, `bn.js`, `decimal.js`.
-> ⚠️ The SDK README's "Static functions" table lists `createPermissionLbPair`,
-> `getClaimableLMReward`, `getClaimableSwapFee` — **these don't exist**. Trust this file,
-> the source, and `ts-client/src/examples/` over the README tables.
+A DLMM pool holds liquidity in price bins, `binStep` basis points apart, and swaps trade in the
+active bin. Prices are token Y per token X, with the base token as X. The protocol keeps
+`protocolFeePercentage` of each swap fee, and the liquidity providers earn the rest. Bins above the
+price hold only token X, bins below it only token Y. A wider range stays in range longer and earns
+less per token.
 
-## Mental model
+## Choose
 
-Liquidity lives in discrete **bins**; each bin is a price point (`binStep` bps apart). The
-**active bin** earns fees; deposits spread across a bin range via a **strategy**
-(`Spot` = uniform, `Curve` = concentrated around active, `BidAsk` = edges). Positions span
-up to 1400 bins (wide ranges = multiple txs/positions). Fees are dynamic (base + volatility).
-Pools created with `ConcreteFunctionType.LimitOrder` (default) also accept **limit orders**
-that fill as price crosses their bins.
+| The user wants to                    | Command                                                                                        | Decide with the user                                                                                             |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Inspect a pool, quote or swap        | `dlmm-get-pool`, `dlmm-get-quote`, `dlmm-swap`                                                 | `amountIn` or `amountOut`, `slippageBps`                                                                         |
+| Open a market for a pair             | `dlmm-create-pool` with `type: preset`                                                         | `binStep` and `baseFeeBps` of an existing preset                                                                 |
+| Launch a new token                   | `dlmm-create-pool` with `type: launch`                                                         | price, fee, `activationPoint`, `creatorCanDisable`                                                               |
+| Provide liquidity                    | `dlmm-open-position`                                                                           | amounts, `minPrice`, `maxPrice`, `strategy` (`spot` is even, `curve` peaks at the price, `bid-ask` at the edges) |
+| Add to, read or claim from positions | `dlmm-add-liquidity`, `dlmm-get-positions`, `dlmm-claim-fees`, `dlmm-set-permissionless-claim` | deposits spread over the whole range                                                                             |
+| Withdraw and close                   | `dlmm-remove-liquidity`, `dlmm-close-position`                                                 | `bps` and price range, or `close` for everything                                                                 |
+| Follow the price                     | `dlmm-rebalance-position`                                                                      | keeps the width; `amountX` and `amountY` add funds from the wallet                                               |
+| Widen or narrow a range              | `dlmm-increase-position-length`, `dlmm-decrease-position-length`                               | only empty bins can be dropped                                                                                   |
+| Trade at set prices                  | `dlmm-place-limit-order`, `dlmm-get-limit-orders`, `dlmm-cancel-limit-order`                   | `side`, prices, amounts                                                                                          |
+| Seed a launch along a price curve    | `dlmm-seed-liquidity-lfg`                                                                      | `seedAmount`, price range, `curvature`, `lockReleasePoint`                                                       |
+| Seed a launch at one price           | `dlmm-seed-liquidity-single-bin`                                                               | `seedAmount`, `price`, `lockReleasePoint`                                                                        |
+| Maintain a pool                      | `dlmm-sync-price`, `dlmm-increase-oracle-length`, `dlmm-set-pool-status`                       | the market price; pausing needs `creatorCanDisable`                                                              |
 
-Studio actions (ACT path): `dlmm-create-pool`, `dlmm-seed-liquidity-lfg`,
-`dlmm-seed-liquidity-single-bin`, `dlmm-set-pool-status`, `dlmm-place-limit-order`,
-`dlmm-get-limit-orders`, `dlmm-cancel-limit-order`. Template: `configs/dlmm_config.jsonc`.
-**No studio swap / claim-fees / add-to-existing-position** — those are BUILD path.
+Permanent choices, to confirm before sending:
 
-## Client setup
+- A pool keeps its token order, bin step, base fee, fee token, activation settings and
+  `creatorCanDisable`. A pair has at most one launch pool.
+- Seeded liquidity stays locked until its `lockReleasePoint`.
+- Closing a position returns its rent. The rent of a new bin array is never refunded.
+
+## Flows
+
+Provide liquidity:
+
+1. `dlmm-get-pool`. Compare `price` with the market before depositing.
+2. `dlmm-open-position`. Keep `positions`: a wide range opens several, and later commands then need
+   `position`.
+3. `dlmm-get-positions` for `amountX`, `amountY`, `inRange`, `feeX` and `feeY`.
+4. To exit, `dlmm-remove-liquidity` with `close: true`, which also claims.
+
+Launch a token:
+
+1. `dlmm-create-pool` with `type: launch`. `initialPrice` is a bin price at or below the one you
+   asked for: show the user the one in the output. A `binStep` of 10 suits stable pairs, 25 pairs
+   that move moderately, and 100 a volatile new token.
+2. To open it right away, leave out `activationPoint` and fund it with `dlmm-open-position`. To open
+   it later, set `activationPoint`, and before that seed the pool at or above its price with
+   `dlmm-seed-liquidity-lfg` or `dlmm-seed-liquidity-single-bin`.
+3. Check the amounts with `dlmm-get-positions`, and `activationPoint` with `dlmm-get-pool`.
+
+Limit orders need `limitOrders: true` in `dlmm-get-pool`. A bid sits below the price and an ask
+above it. `dlmm-get-limit-orders` shows `status` (`open`, `filling`, `filled`), and
+`dlmm-cancel-limit-order` pays out filled and unfilled orders.
+
+To list the presets, simulate `dlmm-create-pool` with `type: preset`: when none matches, the error
+names every bin step and base fee pair for that `collectFeeIn`. `dlmm-remove-liquidity` sets no
+minimum amounts, so the split between the tokens follows the price when it lands.
+
+## SDK
+
+`@meteora-ag/dlmm@2.0.2-rc.0` with `@solana/kit` 8. `signer` is a `TransactionSigner`, amounts are
+`bigint` base units, and builders return instructions to send as in `sdk.md`.
+
+Quote and swap token X for token Y:
 
 ```ts
-import { Connection, PublicKey } from '@solana/web3.js'
-import DLMM from '@meteora-ag/dlmm'          // default export; StrategyType etc. are named exports
-import BN from 'bn.js'
+import DLMM from '@meteora-ag/dlmm';
+const dlmm = await DLMM.create(rpc, poolAddress);
+const swapForY = true; // false buys token X with token Y: swap inToken and outToken below too
+const binArrays = await dlmm.getBinArrayForSwap(swapForY);
+const quote = dlmm.swapQuote(inAmount, swapForY, 100, binArrays); // 100 bps
 
-const connection = new Connection(RPC_URL, 'confirmed')
-const dlmm = await DLMM.create(connection, new PublicKey(POOL_ADDRESS))
-// multiple pools: DLMM.createMultiple(connection, [pk1, pk2, ...])
-// devnet: pass { cluster: 'devnet' } as the third arg
-```
-
-The instance caches pool state from creation time — call `await dlmm.refetchStates()`
-before quoting/building if the instance is not fresh.
-
-## Method map
-
-| Category | Methods (instance unless marked static) |
-|---|---|
-| Pool creation (static) | `DLMM.createLbPair2` (preset params v2) · `DLMM.createCustomizablePermissionlessLbPair2` (custom fee/activation/alpha-vault; prefer the `2` variants — token-2022 aware) · `DLMM.getAllPresetParameters` · `DLMM.getPairPubkeyIfExists` |
-| Positions | `createEmptyPosition` · `initializePositionAndAddLiquidityByStrategy` · `addLiquidityByStrategy` · `addLiquidityByStrategyChunkable` (wide) · `initializeMultiplePositionAndAddLiquidityByStrategy2` (wide+parallel) · `increasePositionLength` / `decreasePositionLength` |
-| Remove/close | `removeLiquidity({ user, position, fromBinId, toBinId, bps: BN (0–10000; 10000 = 100%), shouldClaimAndClose? })` → **`Transaction[]`** · `closePosition` · `closePositionIfEmpty` |
-| Swap | `getBinArrayForSwap(swapForY, count=4)` → `swapQuote(inAmount, swapForY, allowedSlippageBps: BN, binArrays, isPartialFill?, maxExtraBinArrays≤3)` → `swap({...})`; also `swapQuoteExactOut`/`swapExactOut`, `swapWithPriceImpact` |
-| Limit orders | `quoteCreateLimitOrder` · `placeLimitOrder` · `cancelLimitOrder` · `closeLimitOrderIfEmpty` · `getLimitOrderByUserAndLbPair(user)` · static `DLMM.getLimitOrdersByUserAndTokenAddress` — only on pools where `isSupportLimitOrder(lbPairState)` |
-| Fees/rewards | `claimSwapFee` / `claimAllSwapFee` · `claimLMReward` / `claimAllLMRewards` · `claimAllRewardsByPosition` · `claimAllRewards` — all return **`Transaction[]`**; throw `"No fee to claim"` when empty (wrap in try/catch) |
-| Rebalance (1.6+) | `simulateRebalancePositionWithBalancedStrategy` → `rebalancePosition(response, maxActiveBinSlippage)` · `quoteExtendPosition` · `quoteCreatePosition` |
-| Seeding | `seedLiquidity` (LFG curve) · `seedLiquiditySingleBin` — used by the studio seed actions |
-| Admin | `setActivationPoint` · `setPairStatus(Permissionless)` · `syncWithMarketPrice` · `increaseOracleLength` · `getOracle()` (TWAP, 1.9.5+) |
-| Reads | `getActiveBin()` · `getBinsAroundActiveBin` · `getBinsBetweenMinAndMaxPrice` · `getFeeInfo()` · `getDynamicFee()` · `getPosition(pubkey)` · `getPositionsByUserAndLbPair(user)` · static `DLMM.getAllLbPairPositionsByUser(connection, user)` · static `DLMM.getPositionsByUserAndTokenAddress` (1.9.13) · `getLbPairLockInfo` |
-| Price/bin math | `DLMM.getPricePerLamport(xDec, yDec, price)` · `DLMM.getBinIdFromPrice(price, binStep, min)` · instance `toPricePerLamport` / `fromPricePerLamport` · helper `getPriceOfBinByBinId` (standalone export, not a method) |
-
-## Core flow: quote + swap
-```ts
-const swapForY = true                            // true: sell X for Y; false: buy X with Y
-const binArrays = await dlmm.getBinArrayForSwap(swapForY)
-
-const quote = dlmm.swapQuote(
-  new BN(5_000 * 10 ** 6),   // in amount, base units of the input token
-  swapForY,
-  new BN(10),                // allowed slippage in bps
-  binArrays,
-  false,                     // isPartialFill
-  3,                         // maxExtraBinArrays (0..3)
-)
-// { consumedInAmount, outAmount, minOutAmount, priceImpact, fee, protocolFee, binArraysPubkey, endPrice }
-
-const swapTx = await dlmm.swap({
-  inToken: dlmm.tokenX.publicKey,               // swapForY: in = X, out = Y
-  outToken: dlmm.tokenY.publicKey,
-  inAmount: new BN(5_000 * 10 ** 6),
-  minOutAmount: quote.minOutAmount,
+const { instructions } = await dlmm.swap({
   lbPair: dlmm.pubkey,
-  user: wallet.publicKey,
+  user: signer,
+  inToken: dlmm.tokenX.publicKey,
+  outToken: dlmm.tokenY.publicKey,
+  inAmount,
+  minOutAmount: quote.minOutAmount,
   binArraysPubkey: quote.binArraysPubkey,
-})
+});
 ```
 
-## Core flow: open position + add liquidity
-```ts
-import { StrategyType } from '@meteora-ag/dlmm'
-import { Keypair, sendAndConfirmTransaction } from '@solana/web3.js'
+The amounts of the quote are base units of the token they are paid in. The decimals are in
+`dlmm.tokenX.mint.data.decimals` and `dlmm.tokenY.mint.data.decimals`.
 
-const activeBin = await dlmm.getActiveBin()
-const RANGE = 10                                  // bins each side (≤ default position width)
-const minBinId = activeBin.binId - RANGE
-const maxBinId = activeBin.binId + RANGE
-
-const positionKp = new Keypair()
-const createTx = await dlmm.initializePositionAndAddLiquidityByStrategy({
-  positionPubKey: positionKp.publicKey,
-  user: wallet.publicKey,
-  totalXAmount: new BN(100 * 10 ** X_DECIMALS),
-  totalYAmount: new BN(0.5 * 10 ** 9),
-  strategy: { minBinId, maxBinId, strategyType: StrategyType.Spot },
-})
-await sendAndConfirmTransaction(connection, createTx, [wallet, positionKp])  // position kp signs
-```
-
-Strategy choice: `Spot` = uniform (safe default, stable pairs) · `Curve` = concentrated
-around active bin (max fees, calm markets) · `BidAsk` = weighted to edges (volatility /
-DCA). Wide ranges (> ~69 bins): use `initializeMultiplePositionAndAddLiquidityByStrategy2`.
-Bin-step heuristic when creating pools (rule of thumb): stables 1–10, majors 10–25,
-mid-caps 25–100, new/volatile tokens 80–400.
-
-## Core flow: claim fees / read positions
+Open a position of up to 70 bins around the price, and later claim from the pool:
 
 ```ts
-const { userPositions } = await dlmm.getPositionsByUserAndLbPair(wallet.publicKey)
-// positionData: { totalXAmount/totalYAmount: string (base-unit decimal strings),
-//                 feeX/feeY: BN, rewardOne/rewardTwo, lowerBinId/upperBinId, positionBinData }
-
-const claimTxs = await dlmm.claimAllSwapFee({ owner: wallet.publicKey, positions: userPositions })
-for (const tx of claimTxs) await sendAndConfirmTransaction(connection, tx, [wallet])
+import { StrategyType } from '@meteora-ag/dlmm';
+import { generateKeyPairSigner } from '@solana/kit';
+const { binId } = await dlmm.getActiveBin();
+const position = await generateKeyPairSigner();
+const { instructions } = await dlmm.initializePositionAndAddLiquidityByStrategy({
+  positionPubKey: position,
+  user: signer,
+  totalXAmount,
+  totalYAmount,
+  strategy: { minBinId: binId - 34, maxBinId: binId + 34, strategyType: StrategyType.Spot },
+  slippage: 1, // percent
+});
+const { userPositions } = await dlmm.getPositionsByUserAndLbPair(signer.address);
+const chunks = await dlmm.claimAllRewards({ owner: signer, positions: userPositions });
 ```
 
-Cross-pool: `DLMM.getAllLbPairPositionsByUser(connection, user)` → `Map<poolAddress, PositionInfo>`.
+Traps the types do not show:
 
-## Limit orders
+- `swapQuote` and `swapQuoteExactOut` take slippage in basis points. Position builders take
+  `slippage` in percent, and without it they allow the active bin to move by 3 bins.
+- A `DLMM` instance keeps the state it read. Call `await dlmm.refetchStates()` before reusing it.
+- `getActiveBin().price` and `DLMM.getBinIdFromPrice` work in base units. `pricePerToken`,
+  `toPricePerLamport` and `fromPricePerLamport` convert.
+- `removeLiquidity` and the claim builders return one instruction list per transaction: send each on
+  its own.
+- For wider ranges use `initializeMultiplePositionAndAddLiquidityByStrategy`, and send each
+  position's setup before its deposits.
+- `seedLiquidity` returns three groups. Send `sendPositionOwnerTokenProveIxs`, then
+  `initializeBinArraysAndPositionIxs`, then `addLiquidityIxs`.
+- Limit orders need `isSupportLimitOrder(dlmm.lbPair)` to be true, with at most
+  `MAX_BIN_PER_LIMIT_ORDER` bins each. Claim methods do not pay limit order fees; `cancelLimitOrder`
+  does.
+- The builders create token accounts and handle SOL. See `node_modules/@meteora-ag/dlmm/dist`.
 
-```ts
-const rentQuote = await dlmm.quoteCreateLimitOrder({ bins: [{ id: binId }] })
-// placeLimitOrder({ owner, payer, sender, limitOrder: newLimitOrderPubkey,
-//                   params: { bins, isAskSide, relativeBin } })
-// cancelLimitOrder({ limitOrderPubkey, owner, rentReceiver, binIds })  — withdraws fills + fees
-```
+## Errors
 
-Only on pools created with the limit-order function type (studio default
-`concreteFunctionType: 0`). Guard with `isSupportLimitOrder(dlmm.lbPair)`. Max 50 bins/order
-(studio) — SDK constant `MAX_BIN_PER_LIMIT_ORDER`. Prices snap to bins (converted via the
-pool's binStep) — check the resolved bin IDs in the rent quote / dry run before committing.
-**Fees earned inside a limit order are only recovered by cancelling it** — position
-fee-claim methods don't touch limit-order fees.
-
-## Version fences
-
-- `removeLiquidity`, `claimSwapFee`, `claimLMReward` return **`Transaction[]`** since 1.6.0 — iterate, don't send a single tx.
-- Position v1 removed (1.9.8); only PositionV2/extended positions exist. `updateBinArray` gone.
-- `createCustomizablePermissionlessLbPair(2)` and `getPairPubkeyIfExists` take `concreteFunctionType` + `collectFeeMode` params since 1.9.8 — omitting them on lookups can miss the pair.
-- `swapQuote` no longer takes a `swapInitiator` arg; current tail is `binArrays, isPartialFill?, maxExtraBinArrays` (throws above 3).
-- Renames: `setActivationSlot` → `setActivationPoint`; `swapQuoteAtBin` → `swapExactInQuoteAtBin`; `admin` → `signer` in pair-status methods. `removeLiquiditySingleSide` removed.
-- `getBinArraysRequiredByPositionRange` deprecated (1.9.14) → use `...Range2` for v2 liquidity instructions.
-- `createLbPair2` needs a **presetParameter2** account (v1 presets are a separate list).
-- `CollectFeeMode` here = `{ InputOnly=0, OnlyY=1 }` — not the DBC/CP-AMM enums.
-- The ts-client compiles with `strictNullChecks: false` — expect `| null` surprises in strict consumer projects.
-
-## Deep links
-
-- SDK repo: `ts-client/README.md` (recipes; ignore its stale static-methods table), `ts-client/src/examples/`, `ts-client/scripts/*.s.ts`, `ts-client/src/test/`
-- https://docs.meteora.ag/core-products/dlmm/what-is-dlmm.md
-- https://docs.meteora.ag/developer-guides/dlmm/typescript-sdk/getting-started.md
-- Data API: `https://dlmm.datapi.meteora.ag` (30 RPS — see `data-and-apis.md`)
-- Studio actions: `studio-actions.md` §DLMM · config template: `configs/dlmm_config.jsonc`
+- `Pool disabled (PoolDisabled)`: before activation, swaps fail, and so do deposits that include the
+  active bin. Deposit entirely above or below the price, or wait. A creator may also have disabled
+  the pool.
+- `Insufficient liquidity in binArrays for swapQuote`: the pool cannot fill the size. Reduce it, or
+  check that the pool has liquidity.
+- `Unauthorized access (UnauthorizedAccess)` when seeding: the launch pool has already activated.
+  Use `dlmm-open-position`.
+- `Bin range is not empty (BinRangeIsNotEmpty)` from `dlmm-sync-price`: liquidity lies on the way.
+  Move the price with swaps.

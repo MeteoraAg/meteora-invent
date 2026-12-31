@@ -22,3 +22,6 @@ yarn.lock
 # Generated files
 *.min.js
 *.min.css
+
+# Agent runtimes read its frontmatter line by line, and Prettier would wrap it
+skills/meteora/SKILL.md

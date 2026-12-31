@@ -1,185 +1,172 @@
-# DAMM v2 — Constant-Product AMM (CP-AMM)
+# DAMM v2
 
-> **Source of truth:** `@meteora-ag/cp-amm-sdk@1.5.1` (github.com/MeteoraAg/damm-v2-sdk) —
-> as of 2026-11-15.
-> Program ID (mainnet **and** devnet): `cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG`
-> Deps: web3.js v1 (^1.95), Anchor 0.31, `bn.js`, `decimal.js`. Full per-function reference:
-> `docs.md` in the SDK repo (~4,350 lines) and
-> https://docs.meteora.ag/developer-guides/damm-v2/typescript-sdk/getting-started.md
-> **DAMM v2 is a separate program from DAMM v1 — nothing here applies to v1 pools.**
+A DAMM v2 pool is a constant product AMM. Token A is the base and token B the quote, and every price
+is quote tokens per base token. A pool covers either a fixed price range or, when fees compound,
+every price. Liquidity is held in positions, each owned through a Token 2022 NFT, and a position's
+liquidity is unlocked, vesting or permanently locked. There is one custom pool per token pair, and
+one pool per static config and pair. Commands identify a position by its NFT mint. SDK:
+`@meteora-ag/cp-amm-sdk@2.0.2`.
 
-## Mental model
+## Choose
 
-Constant-product pools with **positions as NFTs** (not LP tokens). A position tracks
-liquidity, unclaimed fees, and up to 2 farming rewards. Pools come from a shared **config**
-(permissionless `createPool`) or fully custom (`createCustomPool`). Fees support time
-schedulers, **market-cap schedulers**, and three collect modes — including
-**Compounding** (fees auto-compound into liquidity; constant-product, no price range).
-Liquidity can be vested, locked, or permanently locked. This is the default DBC graduation
-target.
+| The user wants to                 | Command                                                          | Decide with the user                                      |
+| --------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------- |
+| Launch a token or open a market   | `damm-v2-create-pool`                                            | amounts, initial price, fee, range, opening time, locking |
+| Trade                             | `damm-v2-get-quote`, then `damm-v2-swap`                         | exact input or exact output, slippage                     |
+| Provide liquidity                 | `damm-v2-open-position`, `damm-v2-add-liquidity`                 | amount of one token; the pool price sets the other        |
+| Take liquidity out                | `damm-v2-remove-liquidity`, `damm-v2-close-position` (emptied)   | share, and whether to close the position                  |
+| Collect fees and rewards          | `damm-v2-claim-fees`                                             | one position or all                                       |
+| Reorganize or hand over positions | `damm-v2-merge-positions`, `damm-v2-split-position`              | which position is closed, or who receives the new one     |
+| Lock or vest liquidity            | `damm-v2-lock-position`                                          | permanent or schedule                                     |
+| Let another wallet manage         | `damm-v2-set-position-delegate`                                  | permissions; an empty list revokes them                   |
+| Reward liquidity providers        | `damm-v2-initialize-reward`                                      | reward mint and duration (pool creator only)              |
+| Run the reward                    | `damm-v2-fund-reward`                                            | amount (reward funder only)                               |
+| Change the reward setup (creator) | `damm-v2-update-reward-duration`, `damm-v2-update-reward-funder` | the duration changes only between emissions               |
+| Recover rewards nobody could earn | `damm-v2-withdraw-ineligible-rewards`                            | only after the emission has ended                         |
 
-Studio actions (ACT path): `damm-v2-create-balanced-pool`, `damm-v2-create-one-sided-pool`,
-`damm-v2-add-liquidity`, `damm-v2-remove-liquidity`, `damm-v2-claim-position-fee`,
-`damm-v2-split-position`, `damm-v2-close-position`, `damm-v2-refresh-vesting`.
-Template: `configs/damm_v2_config.jsonc`. There is **no studio swap** — swaps are BUILD path.
+Get an explicit yes before these, which cannot be undone: the settings of a new pool (price range,
+fees, the one custom pool of the pair), `lockLiquidity` and `permanent` (never withdrawable, still
+earns fees), a vesting schedule, a reward mint and its funding, and a delegate permission without
+`-to-owner` (the delegate can send funds to any wallet; no Studio command acts as a delegate).
 
-## Client setup
+A `custom` pool takes your parameters; a `config` pool takes static config `configIndex` (0 and 1:
+25 bps, full range, fee in the output or the quote token). Without `quoteAmount` a `custom` pool
+holds only base tokens and sells them upward from the initial price, the usual token launch. A fee
+schedule starts high and falls, by time or rising price, which makes early sniping expensive.
+
+## Flows
+
+Launch: `damm-v2-create-pool` returns `pool`, `position`, `initialPrice` and the amounts it will
+deposit. Check with `damm-v2-get-pool`: `price`, `currentFeeBps`, `activationPoint`, `baseReserve`,
+`quoteReserve`.
+
+Trade: `damm-v2-get-quote` returns `amountIn` and `amountOut`. Pass the same input to
+`damm-v2-swap`, which returns the bound it enforces as `minimumAmountOut` or `maximumAmountIn`.
+
+Provide and exit: `damm-v2-open-position`, then `damm-v2-get-positions` for `position`, amounts,
+`feeBase`, `feeQuote` and `rewards`. Pass `position` to later commands; it is required once the
+wallet has several on the pool. `damm-v2-remove-liquidity` with `close` withdraws, claims and
+closes.
+
+Vest: `damm-v2-lock-position`, later `damm-v2-refresh-vesting` (returns `releasedBase`,
+`releasedQuote`). Reward: the creator runs `damm-v2-initialize-reward`, then the funder
+`damm-v2-fund-reward`; check `rewards` (`funder`, `duration`, `endTime`) in `damm-v2-get-pool`.
+
+## SDK
+
+`owner` is a `TransactionSigner` and amounts are `bigint` base units. Send the `instructions` as
+described in [sdk.md](sdk.md).
+
+Read a pool:
 
 ```ts
-import { Connection } from '@solana/web3.js'
-import { CpAmm } from '@meteora-ag/cp-amm-sdk'
+import { CpAmm } from '@meteora-ag/cp-amm-sdk';
+import { fetchAllMint } from '@solana-program/token-2022';
 
-const connection = new Connection(RPC_URL, 'confirmed')
-const cpAmm = new CpAmm(connection)   // ONE argument — no commitment param
+const cpAmm = new CpAmm(rpc);
+const poolState = await cpAmm.fetchPoolState(pool);
+const { tokenAMint, tokenBMint, tokenAVault, tokenBVault } = poolState;
+const [mintA, mintB] = await fetchAllMint(rpc, [tokenAMint, tokenBMint]);
+const tokens = {
+  tokenAMint,
+  tokenBMint,
+  tokenAVault,
+  tokenBVault,
+  tokenAProgram: mintA.programAddress,
+  tokenBProgram: mintB.programAddress,
+};
 ```
 
-Flat class. Action methods return `Promise<Transaction>` **except**
-`createCustomPool` / `createCustomPoolWithDynamicConfig` → `{ tx, pool, position }`.
+Swap token B for token A:
 
-## Method map
-
-| Category | Methods |
-|---|---|
-| Create | `createPool` (from config) · `createCustomPool` · `createCustomPoolWithDynamicConfig` · `createPosition` · `createPositionAndAddLiquidity` · `preparePoolCreationParams` / `preparePoolCreationSingleSide` |
-| Liquidity | `addLiquidity` · `removeLiquidity` · `removeAllLiquidity` · `removeAllLiquidityAndClosePosition` · `mergePosition` · `closePosition` |
-| Swap | `swap` (exact-in) · `swap2` (`swapMode`: ExactIn / PartialFill / ExactOut) |
-| Quotes | `getQuote` (legacy: needs `currentTime`+`currentSlot`) · `getQuote2` (needs `currentPoint`) · `getDepositQuote` · `getWithdrawQuote` · `getLiquidityDelta` |
-| Lock/vest | `lockPosition` (union: `{vestingAccount}` OR `{innerPosition: true}`) · `permanentLockPosition` · `refreshVesting` · `splitPosition` (7 percentages) · `splitPosition2` (single `numerator` / 1e9) |
-| Fees | `claimPositionFee` · `claimPositionFee2` (explicit receiver required) |
-| Rewards | `initializeReward` · `initializeAndFundReward` · `fundReward` · `claimReward` · `updateRewardDuration/Funder` · `withdrawIneligibleReward` · `withdrawDeadLiquidityReward` (Compounding pools only) |
-| Delegate | `updateDelegatePermission` (SPL-approve + on-chain permission bitmask; revoke with `permission: 0`; 1.5.1 takes `position` + `positionNftAccount`, the token account that holds the NFT now) · `getPositionsByDelegate` · `getDelegatePositionByPool` · `getPositionsByDelegateAndTokenMint` |
-| Reads | `fetchPoolState` · `fetchConfigState` · `fetchPositionState` · `fetchPoolFees` · `fetchPoolStatesByTokenAMint/BMint/Mint` · `getAllConfigs` / `getStaticConfigs` · `getAllPools/Positions` · `getAllPositionsByPool` · `getUserPositionByPool` · `getPositionsByUser` (sorted by liquidity desc) · `getPositionsByUserAndTokenMint` · `getAllVestingsByPosition` · `isLockedPosition` / `isPermanentLockedPosition` / `canUnlockPosition` · `isPoolExist` |
-
-PDAs: `derivePoolAddress`, `deriveCustomizablePoolAddress`, `derivePositionAddress`,
-`derivePositionNftAccount`, `deriveTokenVaultAddress`, `deriveRewardVaultAddress`, …
-Fee params: `getBaseFeeParams(baseFee)` (dispatches by mode; one argument since 1.4.6),
-`getDynamicFeeParams`,
-`bpsToFeeNumerator` / `feeNumeratorToBps`. Helper: `getTokenProgram(poolState.tokenAFlag)`.
-
-## Core flow: quote + swap
 ```ts
-import { BN } from '@coral-xyz/anchor'
-import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, getMint, Mint } from '@solana/spl-token'
+import { getCurrentPoint, SwapMode } from '@meteora-ag/cp-amm-sdk';
 
-const poolState = await cpAmm.fetchPoolState(poolAddress)
-
-// token2022 pools need { mint, currentEpoch } for transfer-fee math — else pass null
-let tokenAInfo: { mint: Mint; currentEpoch: number } | null = null   // build via getMint +
-let tokenBInfo: { mint: Mint; currentEpoch: number } | null = null   // getEpochInfo if owner is TOKEN_2022_PROGRAM_ID
-
-const currentSlot = await connection.getSlot()
-const blockTime = await connection.getBlockTime(currentSlot)
-
-const quote = cpAmm.getQuote({
-  inAmount: new BN(1_000_000),
-  inputTokenMint: poolState.tokenBMint,
-  slippage: 0.5,                              // percent
+const { epoch } = await rpc.getEpochInfo().send();
+const quote = cpAmm.getQuote2({
   poolState,
-  currentTime: blockTime!, currentSlot,
-  inputTokenInfo: tokenBInfo!, outputTokenInfo: tokenAInfo!,  // null is fine for plain SPL mints
-  tokenADecimal: 6, tokenBDecimal: 9,
-})
-// { swapInAmount, consumedInAmount, swapOutAmount, minSwapOutAmount, totalFee, priceImpact }
-
-const swapTx = await cpAmm.swap({
-  payer: wallet.publicKey, pool: poolAddress,
-  inputTokenMint: poolState.tokenBMint, outputTokenMint: poolState.tokenAMint,
-  amountIn: new BN(1_000_000), minimumAmountOut: quote.minSwapOutAmount,
-  tokenAVault: poolState.tokenAVault, tokenBVault: poolState.tokenBVault,
-  tokenAMint: poolState.tokenAMint, tokenBMint: poolState.tokenBMint,
-  tokenAProgram: TOKEN_PROGRAM_ID, tokenBProgram: TOKEN_PROGRAM_ID,   // per mint owner
+  currentPoint: await getCurrentPoint(rpc, poolState.activationType),
+  inputTokenMint: tokenBMint,
+  inputTokenInfo: { mint: mintB, currentEpoch: epoch },
+  outputTokenInfo: { mint: mintA, currentEpoch: epoch },
+  tokenADecimal: mintA.data.decimals,
+  tokenBDecimal: mintB.data.decimals,
+  slippage: 100, // basis points
+  hasReferral: false,
+  swapMode: SwapMode.ExactIn,
+  amountIn,
+});
+const { instructions } = await cpAmm.swap2({
+  ...tokens,
+  payer: owner,
+  pool,
+  inputTokenMint: tokenBMint,
+  outputTokenMint: tokenAMint,
   referralTokenAccount: null,
-})
-// set feePayer + recentBlockhash, sign with wallet, send
+  swapMode: SwapMode.ExactIn,
+  amountIn,
+  minimumAmountOut: quote.minimumAmountOut!,
+});
 ```
 
-## Core flow: positions + claim fees
+Open a position with `amountB` of token B, and the token A that the price asks for:
+
 ```ts
-import { getTokenProgram } from '@meteora-ag/cp-amm-sdk'
+import { generateKeyPairSigner } from '@solana/kit';
 
-const userPositions = await cpAmm.getUserPositionByPool(poolAddress, userAddress)
-const position = userPositions[0]            // { position, positionNftAccount, positionState }
-const poolState = await cpAmm.fetchPoolState(poolAddress)
-
-const claimTx = await cpAmm.claimPositionFee({
-  receiver: wallet.publicKey, owner: wallet.publicKey,
-  pool: poolAddress, position: position.position,
-  positionNftAccount: position.positionNftAccount,
-  tokenAVault: poolState.tokenAVault, tokenBVault: poolState.tokenBVault,
-  tokenAMint: poolState.tokenAMint, tokenBMint: poolState.tokenBMint,
-  tokenAProgram: getTokenProgram(poolState.tokenAFlag),
-  tokenBProgram: getTokenProgram(poolState.tokenBFlag),
-})
-```
-
-## Core flow: deposit into an existing position
-```ts
-const poolState = await cpAmm.fetchPoolState(poolAddress)
-const [userPosition] = await cpAmm.getUserPositionByPool(poolAddress, wallet.publicKey)
-// positions come sorted by liquidity, largest first (inherits getPositionsByUser's order)
-
-const amountIn = new BN(50_000_000)      // base units of ONE side; isTokenA says which
-const isTokenA = false
-
-const depositQuote = await cpAmm.getDepositQuote({
-  inAmount: amountIn,
-  isTokenA,
+const { liquidityDelta, outputAmount: amountA } = cpAmm.getDepositQuote({
+  inAmount: amountB,
+  isTokenA: false,
+  collectFeeMode: poolState.collectFeeMode,
+  sqrtPrice: poolState.sqrtPrice,
   minSqrtPrice: poolState.sqrtMinPrice,
   maxSqrtPrice: poolState.sqrtMaxPrice,
-  sqrtPrice: poolState.sqrtPrice,
-  collectFeeMode: poolState.collectFeeMode,   // required since 1.3.7
+  liquidity: poolState.liquidity,
   tokenAAmount: poolState.tokenAAmount,
   tokenBAmount: poolState.tokenBAmount,
-  liquidity: poolState.liquidity,
-})  // -> { actualInputAmount, consumedInputAmount, outputAmount, liquidityDelta }
-
-const maxAmountTokenA = isTokenA ? amountIn : depositQuote.outputAmount
-const maxAmountTokenB = isTokenA ? depositQuote.outputAmount : amountIn
-
-const addTx = await cpAmm.addLiquidity({
-  owner: wallet.publicKey,
-  pool: poolAddress,
-  position: userPosition.position,
-  positionNftAccount: userPosition.positionNftAccount,
-  liquidityDelta: depositQuote.liquidityDelta,
-  maxAmountTokenA, maxAmountTokenB,
-  // max* / *Threshold bound what the instruction may consume per side; the studio sets
-  // thresholds equal to the max amounts
-  tokenAAmountThreshold: maxAmountTokenA, tokenBAmountThreshold: maxAmountTokenB,
-  tokenAMint: poolState.tokenAMint, tokenBMint: poolState.tokenBMint,
-  tokenAVault: poolState.tokenAVault, tokenBVault: poolState.tokenBVault,
-  tokenAProgram: getTokenProgram(poolState.tokenAFlag),
-  tokenBProgram: getTokenProgram(poolState.tokenBFlag),
-})
+});
+const maxAmountTokenA = (amountA * 101n) / 100n;
+const maxAmountTokenB = (amountB * 101n) / 100n;
+const { instructions } = await cpAmm.createPositionAndAddLiquidity({
+  ...tokens,
+  owner,
+  pool,
+  positionNft: await generateKeyPairSigner(),
+  liquidityDelta,
+  maxAmountTokenA,
+  maxAmountTokenB,
+  tokenAAmountThreshold: maxAmountTokenA,
+  tokenBAmountThreshold: maxAmountTokenB,
+});
 ```
 
-New positions: `createPosition` / `createPositionAndAddLiquidity` take a fresh
-`positionNft: Keypair().publicKey` — **that keypair must co-sign** the transaction (same
-pattern as the token-2022 `{ tx, pool, position }` creators). Withdraw:
-`getWithdrawQuote` → `removeLiquidity` (needs `vestings[]` from
-`getAllVestingsByPosition` + `currentPoint`).
+Claim the fees of every position of the owner on the pool:
 
-## Version fences
+```ts
+const positions = await cpAmm.getUserPositionByPool(pool, owner.address);
+const claims = await Promise.all(
+  positions.map(({ position, positionNftAccount }) =>
+    cpAmm.claimPositionFee({ ...tokens, owner, pool, position, positionNftAccount })
+  )
+);
+```
 
-- `collectFeeMode` is **required** on `getLiquidityDelta`, `getDepositQuote`,
-  `getWithdrawQuote`, `preparePoolCreationParams` since 1.3.7 — older call shapes won't typecheck.
-- `CollectFeeMode` here = `{ BothToken=0, OnlyB=1, Compounding=2 }` — **not** the DBC or DLMM enums.
-- `claimPartnerFee` / `ClaimPartnerFeeParams` → **removed** (1.3.7). Fee results expose `claimingFee` + `compoundingFee`, not `tradingFee`/`partnerFee`.
-- `BaseFeeMode` has 5 variants; param renamed `feeSchedulerParam` → `feeTimeSchedulerParam` (1.2.7); market-cap scheduler takes `priceMultiple` (1.4.2), not starting/ending market caps.
-- `BaseFeeMode.RateLimiter` is **rejected for new configs and pools** (1.4.6): `getBaseFeeParams`, `validatePoolFees`, `createPool`, `createCustomPool` and `createCustomPoolWithDynamicConfig` throw on it, and `getBaseFeeParams` dropped its `tokenBDecimal` / `activationType` arguments. Existing rate-limiter pools still quote and swap; `getRateLimiterParams` remains for them.
-- `updateDelegatePermission` takes `position` and `positionNftAccount` instead of `positionNft` (1.5.1) — pass the token account that currently holds the position NFT. Delegate reads skip positions whose `delegatePermission` is 0.
-- `ConfigState.permission` is a u128 bitmask (1.4.8): read it with `isConfigPermissionAllow(config.permission, ConfigPermission.CreatePoolWithoutMintValidation)`. Pool creation and `initializeReward` reject Token-2022 wrapped SOL (`NATIVE_MINT_2022`).
-- `CollectFeeMode.Compounding` accepts `compoundingFeeBps = 0` (1.5.0): the fee stays claimable and nothing compounds.
-- `claimPositionFee` with `receiver` set on a SOL pool also needs `tempWSolAccount`; omit `receiver` to claim to the owner's own accounts and have SOL unwrapped for you.
-- Max total fee is 99% only on pool layout V1 (`MAX_FEE_BPS_V1 = 9900`); legacy V0 pools cap at 50%. `PoolVersion` → renamed `LayoutVersion`.
-- On-chain signer account renamed `owner` → `signer` on position instructions (1.4.4) — affects hand-built instructions only; SDK param names unchanged.
-- `lockPosition` is a discriminated union — pass `vestingAccount` OR `innerPosition: true`, never both.
-- `new CpAmm(connection, commitment)` → wrong; constructor takes only `connection`.
-- Token-2022 pools: omitting `inputTokenInfo`/`outputTokenInfo` (or `tokenAInfo`/`tokenBInfo`) gives wrong quotes — transfer-fee math needs `{ mint, currentEpoch }`.
+What the types do not show:
 
-## Deep links
+- `claimPositionFee` leaves rewards. Claim those with `claimReward`, once per reward index.
+- For Token 2022 mints, pass `inputTokenInfo` and `outputTokenInfo` to `getDepositQuote` too, so
+  that transfer fees are counted.
+- The amount thresholds are the most a deposit may take and the least `removeLiquidity` may pay.
+- `getAllVestingsByPosition` scans program accounts, and it does not list a vesting schedule that is
+  stored in the position itself.
 
-- SDK repo `docs.md`, `examples/` (6 end-to-end flows), `scripts/*.s.ts` (~30 operational scripts)
-- https://docs.meteora.ag/core-products/damm-v2/what-is-damm-v2.md
-- Data API: `https://damm-v2.datapi.meteora.ag` (see `data-and-apis.md`)
-- Studio actions: `studio-actions.md` §DAMM v2 · config template: `configs/damm_v2_config.jsonc`
+## Errors
+
+| Message                                                               | Cause and what to do                                                            |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `Custom program error: #0` on a create or `damm-v2-initialize-reward` | It already exists. Use it (or, for a pool, another config).                     |
+| `Custom program error: #1` on a swap                                  | The wallet cannot cover the amount.                                             |
+| `MissingOperatorAccount` on `damm-v2-initialize-reward`               | The wallet is not the pool creator.                                             |
+| `Swap is disabled`                                                    | The pool has not opened. Read `activationPoint` from `damm-v2-get-pool`.        |
+| `Price range is violated`                                             | The swap would leave the pool's range. Lower the amount or check the direction. |
+| `Denominator is zero or negative` on a quote with `amountOut`         | The pool cannot pay out that much. Ask for less.                                |

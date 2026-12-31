@@ -1,0 +1,72 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: light dark;
+  --paper: #ffffff;
+  --raised: #f5f4ee;
+  --ink: #16150f;
+  --muted: #69675d;
+  --line: #dddbd0;
+  --signal: #ffd60a;
+  --meter: #16150f;
+  --up: #0a7d38;
+  --down: #c4281c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #11110e;
+    --raised: #1b1a16;
+    --ink: #f3f1e7;
+    --muted: #9b988a;
+    --line: #2d2b25;
+    --meter: #ffd60a;
+    --up: #4ccb78;
+    --down: #ff6a5c;
+  }
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-paper: var(--paper);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-signal: var(--signal);
+  --color-on-signal: #16150f;
+  --color-meter: var(--meter);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --radius-*: initial;
+  --radius-mark: 3px;
+}
+
+@layer base {
+  body {
+    @apply bg-paper text-ink text-sm antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+}
+
+/* Archivo has a width axis: headings are set wide. */
+@utility text-display {
+  font-stretch: 118%;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Ticks of 2px every 4px, drawn in the text color. */
+@utility meter {
+  background-image: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 4px);
+}
