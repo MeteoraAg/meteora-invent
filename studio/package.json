@@ -20,7 +20,7 @@
   "dependencies": {
     "@meteora-ag/cp-amm-sdk": "^2.0.2",
     "@meteora-ag/dlmm": "^2.0.2-rc.0",
-    "@meteora-ag/dlmm-pro-sdk": "^0.3.2-rc.0",
+    "@meteora-ag/dlmm-pro-sdk": "^0.3.2",
     "@meteora-ag/dynamic-bonding-curve-sdk": "^3.0.2-rc.0",
     "@meteora-ag/met-lock-sdk": "^2.0.1",
     "@meteora-ag/zap-sdk": "^3.1.1-rc.1",
