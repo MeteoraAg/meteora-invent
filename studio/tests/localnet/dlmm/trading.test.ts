@@ -41,8 +41,8 @@ describe('dlmm swaps and limit orders', () => {
       pool,
       side: 'ask',
       orders: [
-        { price: '1.02', amount: '10' },
         { price: '1.3', amount: '20' },
+        { price: '1.02', amount: '10' },
       ],
     });
     await wallet.run('dlmm-swap', { pool, inputMint: quoteMint, amountIn: '400' });

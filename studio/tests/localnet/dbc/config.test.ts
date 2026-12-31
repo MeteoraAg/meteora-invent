@@ -22,10 +22,7 @@ describe('dbc configs', () => {
 
   for (const shape of curves) {
     it(`builds a ${shape.type} curve`, async () => {
-      const { result } = await wallet.run('dbc-create-config', {
-        curve: shape,
-        token: { leftover: '1000' },
-      });
+      const { result } = await wallet.run('dbc-create-config', { curve: shape });
       assert.ok(Number(result.migrationPrice) > Number(result.initialPrice));
       const { result: config } = await wallet.run('dbc-get-config', {
         poolConfig: result.poolConfig,

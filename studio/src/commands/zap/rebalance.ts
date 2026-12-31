@@ -1,18 +1,11 @@
-import { getBinArrayIndexesCoverage } from '@meteora-ag/dlmm';
+import DLMM from '@meteora-ag/dlmm';
 import { DlmmDirectSwapQuoteRoute, estimateDlmmRebalanceSwap } from '@meteora-ag/zap-sdk';
 import { z } from 'zod';
 import { toUiAmount } from '../../core/amount';
 import { defineCommand } from '../../core/command';
 import { address, slippageBps } from '../../core/schema';
 import { findPosition, loadPool, position, priceGrid, priceOfBin, strategy } from '../dlmm/shared';
-import {
-  binsMoved,
-  createZap,
-  createZapBinArrays,
-  jupiterConfig,
-  jupiterQuoteOptions,
-  toStep,
-} from './shared';
+import { createZap, jupiterConfig, jupiterQuoteOptions, toStep } from './shared';
 
 const rebalanceDlmmPosition = defineCommand({
   name: 'zap-rebalance-dlmm-position',
@@ -46,31 +39,25 @@ const rebalanceDlmmPosition = defineCommand({
       jupiterQuoteOptions,
       config: jupiterConfig(context),
     });
-    const { activeId, binStep } = dlmm.lbPair;
-    const movedBins =
-      result.quote?.route === DlmmDirectSwapQuoteRoute.Dlmm
-        ? await binsMoved(dlmm, result.quote.originalQuote.endPrice)
-        : 0;
     const built = await createZap(context).rebalanceDlmmPosition({
       ...estimate,
       user: owner,
-      // The swap of the rebalance moves the price itself, on top of the tolerance.
-      liquiditySlippageBps: input.slippageBps + movedBins * binStep,
+      liquiditySlippageBps: input.slippageBps,
       favorXInActiveId: false,
       directSwapEstimate: result,
     });
-    // The SDK creates the bin arrays of the new range, so only a range within one array needs more.
-    const minBinId = activeId + minDeltaId;
-    if (getBinArrayIndexesCoverage(minBinId, activeId + maxDeltaId).length === 1) {
-      built.instructions.unshift(...(await createZapBinArrays(dlmm, minBinId, owner)));
-    }
     await context.send(toStep('Rebalance position', built));
 
     const grid = priceGrid(dlmm);
+    // The range is centered on the bin that the swap of the rebalance ends in.
+    const activeId =
+      result.quote?.route === DlmmDirectSwapQuoteRoute.Dlmm
+        ? DLMM.getBinIdFromPrice(result.quote.originalQuote.endPrice, grid.binStep, true)
+        : dlmm.lbPair.activeId;
     return {
       pool: input.pool,
       position: target.publicKey,
-      minPrice: priceOfBin(grid, minBinId),
+      minPrice: priceOfBin(grid, activeId + minDeltaId),
       maxPrice: priceOfBin(grid, activeId + maxDeltaId),
       expectedX: toUiAmount(built.estimation.afterSwap.tokenX, grid.decimalsX),
       expectedY: toUiAmount(built.estimation.afterSwap.tokenY, grid.decimalsY),

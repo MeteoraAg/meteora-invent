@@ -59,10 +59,10 @@ with `dlmm-pro-get-limit-orders` and cancel it with `dlmm-pro-cancel-limit-order
 
 ## SDK
 
-`@meteora-ag/zap-sdk@3.0.0`. `owner` is a `TransactionSigner` and amounts are `bigint` base units.
-Every builder returns `instructions` and `addressesByLookupTableAddress`. Send them as described in
-[sdk.md](sdk.md), in one version 1 transaction, or in version 0 with those lookup tables when a
-Jupiter route does not fit.
+`@meteora-ag/zap-sdk@3.1.1-rc.1`. `owner` is a `TransactionSigner` and amounts are `bigint` base
+units. Every builder returns `instructions` and `addressesByLookupTableAddress`. Send them as
+described in [sdk.md](sdk.md), in one version 1 transaction, or in version 0 with those lookup
+tables when a Jupiter route does not fit.
 
 Zap a token of a DLMM Pro pool into a new position. An estimate picks the swap, then the parameters
 and the instructions are built from it:
@@ -145,11 +145,10 @@ What the types do not show:
   before the withdrawal is sent, and send the withdrawal first.
 - A swap of SOL takes it from the wrapped SOL account, so the withdrawal must not close that
   account. That is what the filter above is for. Keep it only when SOL is the input of the swap.
-- A DLMM zap in expects the bin array of the lower bin and the next one to exist. Put
-  `initializeBinArrays` of `@meteora-ag/dlmm` for both in front of the zap.
-- The estimates call Jupiter. Pass `jupiterApiUrl` and `jupiterApiKey` in both the `Zap` client and
-  the `config` of an estimate, and `maxAccounts` in `jupiterQuoteOptions` so that the route leaves
-  room for the accounts of the zap.
+- `minDeltaId` and `maxDeltaId` of a DLMM zap count from the active bin after the swap of the zap.
+- The estimates call Jupiter. Set `disableJupiter` on a cluster other than mainnet. Pass
+  `jupiterApiUrl` and `jupiterApiKey` in both the `Zap` client and the `config` of an estimate, and
+  `maxAccounts` in `jupiterQuoteOptions` so that the route leaves room for the accounts of the zap.
 - Instructions can be split over several transactions, but then they no longer succeed or fail
   together.
 
@@ -160,6 +159,6 @@ Read the other signatures in `node_modules/@meteora-ag/zap-sdk/dist`.
 | Message                                                        | Cause and what to do                                                                                                                                                                                                               |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ExceededSlippage` on a zap                                    | The price moved, or the pool is thin for this amount. Raise `slippageBps` or send less. `zap-out-dlmm-pro` quotes the pool before the withdrawal, so for a position that holds much of its liquidity, withdraw first and then swap |
-| `BitmapExtensionAccountIsNotProvided` on a rebalance           | The pool has no liquidity besides that of the position. Its swap needs some.                                                                                                                                                       |
+| `Failed to get initial swap quote` on a rebalance              | The pool has no liquidity besides that of the position. Its swap needs some.                                                                                                                                                       |
 | `No Jupiter or DAMM v2 quote` or `Failed to get Jupiter quote` | The DAMM v2 pool cannot swap that way at its price. Try its other token or another pool.                                                                                                                                           |
-| `AccountOwnedByWrongProgram` on `bin_array`, in your own code  | Initialize the bin arrays as described above.                                                                                                                                                                                      |
+| `Jupiter quote failed`                                         | Jupiter did not answer, often because of its rate limit (429). Wait and run it again, or set `JUPITER_API_KEY`.                                                                                                                    |

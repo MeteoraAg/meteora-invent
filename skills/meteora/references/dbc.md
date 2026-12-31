@@ -46,8 +46,7 @@ Curve type by intent:
 
 - "Raise N, then list": `supply-on-migration` (`percentageSupplyOnMigration` under 50).
 - "Start at market cap A, graduate at B": `market-cap`. The raise is derived from the caps.
-- Shape the price path: `two-segments`, `mid-price`, `liquidity-weights` or `custom-prices`. Set
-  `token.leftover` above its default of 0 for these, for example `"1000"`.
+- Shape the price path: `two-segments`, `mid-price`, `liquidity-weights` or `custom-prices`.
 
 ## Flows
 
@@ -71,9 +70,9 @@ Graduation and payouts:
 
 ## SDK
 
-`@meteora-ag/dynamic-bonding-curve-sdk@3.0.1`. `wallet` is a `TransactionSigner`. Curve builders
-take whole tokens, everything else takes `bigint` base units. Send the `instructions` as described
-in [sdk.md](sdk.md).
+`@meteora-ag/dynamic-bonding-curve-sdk@3.0.2-rc.0`. `wallet` is a `TransactionSigner`. Curve
+builders take whole tokens, everything else takes `bigint` base units. Send the `instructions` as
+described in [sdk.md](sdk.md).
 
 Launch a token on an existing config:
 

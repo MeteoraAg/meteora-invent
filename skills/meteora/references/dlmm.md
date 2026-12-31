@@ -60,7 +60,7 @@ minimum amounts, so the split between the tokens follows the price when it lands
 
 ## SDK
 
-`@meteora-ag/dlmm@2.0.1` with `@solana/kit` 8. `signer` is a `TransactionSigner`, amounts are
+`@meteora-ag/dlmm@2.0.2-rc.0` with `@solana/kit` 8. `signer` is a `TransactionSigner`, amounts are
 `bigint` base units, and builders return instructions to send as in `sdk.md`.
 
 Quote and swap token X for token Y:
@@ -108,7 +108,7 @@ const chunks = await dlmm.claimAllRewards({ owner: signer, positions: userPositi
 Traps the types do not show:
 
 - `swapQuote` and `swapQuoteExactOut` take slippage in basis points. Position builders take
-  `slippage` in percent, and 0 or nothing means 3 bins, not zero.
+  `slippage` in percent, and without it they allow the active bin to move by 3 bins.
 - A `DLMM` instance keeps the state it read. Call `await dlmm.refetchStates()` before reusing it.
 - `getActiveBin().price` and `DLMM.getBinIdFromPrice` work in base units. `pricePerToken`,
   `toPricePerLamport` and `fromPricePerLamport` convert.

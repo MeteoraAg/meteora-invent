@@ -29,7 +29,6 @@ import {
   rangePrice,
   strategy,
   toSteps,
-  wholeUnits,
 } from './shared';
 
 const depositInput = {
@@ -37,9 +36,7 @@ const depositInput = {
   amountX: amount('Token X to deposit').prefault('0'),
   amountY: amount('Token Y to deposit').prefault('0'),
   strategy: strategy(),
-  slippageBps: bps('How far the current price can move before the deposit fails', {
-    min: 1,
-  }).prefault(100),
+  slippageBps: bps('How far the current price can move before the deposit fails').prefault(100),
 };
 
 interface BinRange {
@@ -281,7 +278,7 @@ export async function buildRemoval(
       ? Math.min(binAtOrAbove(grid, input.maxPrice), upperBinId)
       : upperBinId,
   };
-  const share = (amount: string) => (wholeUnits(amount) * BigInt(input.bps)) / 10_000n;
+  const share = (amount: string) => (BigInt(amount) * BigInt(input.bps)) / 10_000n;
   const bins = positionBinData
     .filter(
       (bin) =>

@@ -80,10 +80,6 @@ export const priceOfBin = (grid: PriceGrid, binId: number): string =>
 export const sdkPriceOfBin = (grid: PriceGrid, binId: number): number =>
   exactPriceOfBin(grid, binId).toNumber();
 
-/** The position amounts of the SDK are base units with a fraction. */
-export const wholeUnits = (amount: string): bigint =>
-  BigInt(new PreciseDecimal(amount).floor().toFixed());
-
 export async function findPositions(dlmm: DLMM, owner: Address): Promise<LbPosition[]> {
   const { userPositions } = await dlmm.getPositionsByUserAndLbPair(owner);
   return userPositions;

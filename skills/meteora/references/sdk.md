@@ -7,7 +7,7 @@ code signs and sends them.
 
 ```bash
 npm init -y && npm pkg set type=module
-npm install @solana/kit @solana/kit-plugin-rpc @solana/kit-plugin-signer @meteora-ag/dlmm@2.0.1
+npm install @solana/kit @solana/kit-plugin-rpc @solana/kit-plugin-signer @meteora-ag/dlmm@2.0.2-rc.0
 npm install --save-dev tsx typescript @types/node
 ```
 

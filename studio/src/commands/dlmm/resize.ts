@@ -53,7 +53,7 @@ const rebalancePosition = defineCommand({
     );
     const { initBinArrayInstructions, rebalancePositionInstruction } = await dlmm.rebalancePosition(
       simulation,
-      Math.max(1, Math.ceil(input.slippageBps / grid.binStep)),
+      Math.ceil(input.slippageBps / grid.binStep),
       owner,
       owner,
       input.slippageBps / 100
@@ -140,7 +140,7 @@ const increasePositionLength = defineCommand({
     const chunks = [];
     for (const { side, length } of sides) {
       const built = await dlmm.increasePositionLength(target.publicKey, side, length, owner, owner);
-      chunks.push(...(built ?? []));
+      chunks.push(...built);
     }
     await context.send(...toSequentialSteps('Increase position length', chunks));
     return result;
@@ -177,7 +177,7 @@ const decreasePositionLength = defineCommand({
     const chunks = [];
     for (const { side, length } of sides) {
       const built = await dlmm.decreasePositionLength(target.publicKey, side, length, owner);
-      chunks.push(...(built ?? []));
+      chunks.push(...built);
     }
     await context.send(...toSequentialSteps('Decrease position length', chunks));
     return result;

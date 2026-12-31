@@ -6,7 +6,6 @@ import {
 } from '@meteora-ag/dlmm';
 import {
   DlmmDirectSwapQuoteRoute,
-  DlmmSingleSided,
   estimateDlmmDirectSwap,
   estimateDlmmIndirectSwap,
   type EstimateDlmmDirectSwapParams,
@@ -27,9 +26,7 @@ import {
   strategy,
 } from '../dlmm/shared';
 import {
-  binsMoved,
   createZap,
-  createZapBinArrays,
   jupiterConfig,
   jupiterQuoteOptions,
   readInput,
@@ -40,33 +37,21 @@ import {
   zapInInput,
 } from './shared';
 
-/** A range entirely above or below the current price holds one token only. */
-function singleSidedOf(minDeltaId: number, maxDeltaId: number) {
-  if (minDeltaId > 0) {
-    return DlmmSingleSided.X;
-  }
-  return maxDeltaId < 0 ? DlmmSingleSided.Y : undefined;
-}
-
 /** Finds the swap that leaves both tokens in the proportion of the range, and the zap for it. */
 async function planSwap(
   context: Context,
   dlmm: DLMM,
   owner: TransactionSigner,
-  estimateInput: EstimateDlmmDirectSwapParams
+  estimateInput: EstimateDlmmDirectSwapParams & { favorXInActiveId: boolean }
 ) {
   const zap = createZap(context);
   const { tokenXMint, tokenYMint, binStep } = dlmm.lbPair;
-  const { inputTokenMint, amountIn, minDeltaId, swapSlippageBps } = estimateInput;
+  const { inputTokenMint, amountIn, swapSlippageBps, favorXInActiveId } = estimateInput;
   const slippage = swapSlippageBps / 100;
-  const activeBinSlippage = getAndCapMaxActiveBinSlippage(
-    slippage,
-    binStep,
-    MAX_ACTIVE_BIN_SLIPPAGE
-  );
   const zapInput = {
     user: owner,
-    favorXInActiveId: minDeltaId >= 0,
+    maxActiveBinSlippage: getAndCapMaxActiveBinSlippage(slippage, binStep, MAX_ACTIVE_BIN_SLIPPAGE),
+    favorXInActiveId,
     // A swap through the pool is estimated at its minimum output, so the rest may be deposited too.
     maxTransferAmountExtendPercentage: slippage,
   };
@@ -80,7 +65,6 @@ async function planSwap(
     const params = await zap.getZapInDlmmIndirectParams({
       ...estimate,
       ...zapInput,
-      maxActiveBinSlippage: activeBinSlippage,
       indirectSwapEstimate: result,
     });
     return { params, result, route: 'jupiter', swapped: amountIn };
@@ -90,17 +74,14 @@ async function planSwap(
     ...estimateInput,
     jupiterQuoteOptions,
   });
-  const poolQuote =
-    result.quote?.route === DlmmDirectSwapQuoteRoute.Dlmm ? result.quote.originalQuote : undefined;
   const params = await zap.getZapInDlmmDirectParams({
     ...estimate,
     ...zapInput,
-    maxActiveBinSlippage:
-      activeBinSlippage + (poolQuote ? await binsMoved(dlmm, poolQuote.endPrice) : 0),
     directSwapEstimate: result,
   });
   const swapped = result.swapAmount;
-  return { params, result, route: swapRoute(swapped, poolQuote !== undefined), swapped };
+  const isPoolSwap = result.quote?.route === DlmmDirectSwapQuoteRoute.Dlmm;
+  return { params, result, route: swapRoute(swapped, isPoolSwap), swapped };
 }
 
 export const zapInDlmm = defineCommand({
@@ -144,19 +125,19 @@ export const zapInDlmm = defineCommand({
       swapSlippageBps: input.slippageBps,
       minDeltaId,
       maxDeltaId,
+      // A range that starts at the current price takes token X alone.
+      favorXInActiveId: minDeltaId === 0,
       strategy: input.strategy,
-      singleSided: singleSidedOf(minDeltaId, maxDeltaId),
       config: jupiterConfig(context),
     });
     const position = await generateKeyPairSigner();
     const built = await createZap(context).buildZapInDlmmTransaction({ ...params, position });
-    built.instructions.unshift(...(await createZapBinArrays(dlmm, minBinId, owner)));
     await context.send(toStep('Zap in', built));
     return {
       pool: input.pool,
       position: position.address,
-      minPrice: priceOfBin(grid, minBinId),
-      maxPrice: priceOfBin(grid, maxBinId),
+      minPrice: priceOfBin(grid, params.activeId + minDeltaId),
+      maxPrice: priceOfBin(grid, params.activeId + maxDeltaId),
       route,
       swappedAmount: toUiAmount(swapped, inputDecimals),
       expectedX: toUiAmount(result.postSwapX, grid.decimalsX),

@@ -40,7 +40,7 @@ describe('zap on DLMM', () => {
     });
     position = result.position;
     assert.equal(result.route, 'pool');
-    assert.ok(await getPosition(position));
+    assert.equal((await getPosition(position)).minPrice, result.minPrice);
   });
 
   it('opens a range above the current price from the other token', async () => {
@@ -52,6 +52,46 @@ describe('zap on DLMM', () => {
       maxPrice: '1.08',
     });
     assert.equal(result.expectedY, '0');
+    assert.ok(await getPosition(result.position));
+  });
+
+  it('opens a range that ends at the current price from the other token', async () => {
+    const { price } = (await tokens.wallet.run('dlmm-get-pool', { pool })).result;
+    const { result } = await tokens.wallet.run('zap-in-dlmm', {
+      pool,
+      inputMint: tokens.baseMint,
+      amountIn: '100',
+      minPrice: '0.95',
+      maxPrice: price,
+    });
+    assert.equal(result.swappedAmount, '100');
+    assert.equal(result.expectedX, '0');
+    assert.ok(Number(result.expectedY) > 90);
+  });
+
+  it('opens a range that starts at the current price from the other token', async () => {
+    const { price } = (await tokens.wallet.run('dlmm-get-pool', { pool })).result;
+    const { result } = await tokens.wallet.run('zap-in-dlmm', {
+      pool,
+      inputMint: tokens.quoteMint,
+      amountIn: '100',
+      minPrice: price,
+      maxPrice: '1.05',
+    });
+    assert.equal(result.swappedAmount, '100');
+    assert.equal(result.expectedY, '0');
+    const { amountX } = await getPosition(result.position);
+    assert.ok(Number(amountX) > 90);
+  });
+
+  it('opens a range that no bin array holds yet', async () => {
+    const { result } = await tokens.wallet.run('zap-in-dlmm', {
+      pool,
+      inputMint: tokens.quoteMint,
+      amountIn: '100',
+      minPrice: '0.3',
+      maxPrice: '0.35',
+    });
     assert.ok(await getPosition(result.position));
   });
 
@@ -67,6 +107,7 @@ describe('zap on DLMM', () => {
     const after = await getPosition(position);
     assert.equal(after.position, before.position);
     assert.notEqual(after.minPrice, before.minPrice);
+    assert.equal(after.minPrice, result.minPrice);
     assert.ok(Number(result.expectedX) > 0 && Number(result.expectedY) > 0);
   });
 

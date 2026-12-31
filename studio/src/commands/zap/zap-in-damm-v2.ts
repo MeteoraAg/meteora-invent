@@ -1,5 +1,4 @@
 import {
-  ActivationType,
   CpAmm,
   getCurrentPoint,
   PriceRangeViolationError,
@@ -7,6 +6,7 @@ import {
   type PoolState,
 } from '@meteora-ag/cp-amm-sdk';
 import {
+  getJupAndDammV2Quotes,
   getJupiterQuote,
   isSingleSidedA,
   isSingleSidedB,
@@ -138,46 +138,6 @@ async function simulateDeposit(
   return { ...best, priceChangeBps };
 }
 
-/** The SDK prices the swap with what one input token buys, on the pool and on Jupiter. */
-async function quoteOneToken(
-  context: Context,
-  { state, base, quote }: LoadedPool,
-  input: ZapIn,
-  user: Address
-) {
-  const isTokenA = input.inputMint === state.tokenAMint;
-  const inAmount = 10n ** BigInt((isTokenA ? base : quote).mint.data.decimals);
-  const [currentSlot, currentTime] = await Promise.all([
-    getCurrentPoint(context.rpc, ActivationType.Slot),
-    getCurrentPoint(context.rpc, ActivationType.Timestamp),
-  ]);
-  const dammV2Quote = withinRange(() =>
-    new CpAmm(context.rpc).getQuote({
-      inAmount,
-      inputTokenMint: input.inputMint,
-      slippage: input.slippageBps,
-      poolState: state,
-      currentSlot,
-      currentTime,
-      tokenADecimal: base.mint.data.decimals,
-      tokenBDecimal: quote.mint.data.decimals,
-      inputTokenInfo: isTokenA ? base : quote,
-      outputTokenInfo: isTokenA ? quote : base,
-    })
-  );
-  const jupiterQuote = await getJupiterQuote(
-    {
-      inputMint: input.inputMint,
-      outputMint: isTokenA ? state.tokenBMint : state.tokenAMint,
-      amount: inAmount,
-      user,
-      queryParams: { slippageBps: input.slippageBps, ...jupiterQuoteOptions },
-    },
-    jupiterConfig(context)
-  );
-  return { dammV2Quote, jupiterQuote };
-}
-
 const zapParams = (input: ZapIn, owner: TransactionSigner, positionNftMint: Address) => ({
   user: owner,
   inputTokenMint: input.inputMint,
@@ -196,9 +156,21 @@ async function planDirect(
   amountIn: bigint,
   common: ReturnType<typeof zapParams>
 ) {
+  const quotes = await getJupAndDammV2Quotes({
+    rpc: context.rpc,
+    user: common.user.address,
+    inputTokenMint: input.inputMint,
+    poolState: pool.state,
+    tokenADecimal: pool.base.mint.data.decimals,
+    tokenBDecimal: pool.quote.mint.data.decimals,
+    dammV2SlippageBps: input.slippageBps,
+    jupSlippageBps: input.slippageBps,
+    jupiterQuoteOptions,
+    config: jupiterConfig(context),
+  });
   const params = await createZap(context).getZapInDammV2DirectPoolParams({
     ...common,
-    ...(await quoteOneToken(context, pool, input, common.user.address)),
+    ...quotes,
     amountIn,
     jupiterQuoteOptions,
   });
@@ -305,10 +277,6 @@ export const zapInDammV2 = defineCommand({
       ...params,
       maxSqrtPricePostSwapChangeBps: input.slippageBps + deposit.priceChangeBps,
       minLiquidity: withSlippage(deposit.liquidity, input.slippageBps).min,
-      ...(existing && {
-        position: existing.position,
-        positionNftAccount: existing.positionNftAccount,
-      }),
     });
     if (newNft) {
       const { instructions } = await new CpAmm(context.rpc).createPosition({

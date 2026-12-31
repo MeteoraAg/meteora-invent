@@ -36,7 +36,12 @@ describe('dlmm positions', () => {
     assert.equal(opened.position, result.positions[0]);
     assert.equal(opened.bins, result.bins);
     assert.ok(Math.abs(Number(opened.amountX) - depositedX) < 0.001);
-    await wallet.run('dlmm-add-liquidity', { pool, amountX: '500', amountY: '500' });
+    await wallet.run('dlmm-add-liquidity', {
+      pool,
+      amountX: '500',
+      amountY: '500',
+      slippageBps: 0,
+    });
     const [added] = await positions();
     assert.ok(Number(added.amountX) > Number(opened.amountX) + 490);
   });
@@ -80,7 +85,7 @@ describe('dlmm positions', () => {
     const { wallet, pool, quoteMint } = setup;
     await wallet.run('dlmm-swap', { pool, inputMint: quoteMint, amountIn: '1200' });
     const [before] = await positions();
-    const { result } = await wallet.run('dlmm-rebalance-position', { pool });
+    const { result } = await wallet.run('dlmm-rebalance-position', { pool, slippageBps: 0 });
     const [after] = await positions();
     assert.equal(after.minPrice, result.minPrice);
     assert.ok(Number(after.minPrice) > Number(before.minPrice));

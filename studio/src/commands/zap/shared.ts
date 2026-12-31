@@ -1,8 +1,6 @@
-import { binIdToBinArrayIndex, type default as DLMM } from '@meteora-ag/dlmm';
 import { Zap, type ZapInstructionsResponse } from '@meteora-ag/zap-sdk';
-import type { Address, TransactionSigner } from '@solana/kit';
+import type { Address } from '@solana/kit';
 import { fetchMint } from '@solana-program/token-2022';
-import Decimal from 'decimal.js';
 import { toBaseUnits } from '../../core/amount';
 import type { Context } from '../../core/context';
 import { invalidInput } from '../../core/errors';
@@ -14,9 +12,9 @@ export const jupiterQuoteOptions = { maxAccounts: 40 };
 /** Two swaps have to fit in that transaction. */
 export const splitQuoteOptions = { maxAccounts: 20 };
 
-/** Jupiter only routes mainnet liquidity. Elsewhere its URL leads nowhere, so no quote comes back. */
+/** Jupiter only routes mainnet liquidity. */
 export const jupiterConfig = ({ network }: Context) => ({
-  jupiterApiUrl: network === 'mainnet' ? undefined : 'http://localhost:0',
+  disableJupiter: network !== 'mainnet',
   jupiterApiKey: process.env.JUPITER_API_KEY,
 });
 
@@ -41,25 +39,6 @@ export function swapRoute(swapped: bigint, isPoolSwap: boolean) {
     return 'none';
   }
   return isPoolSwap ? 'pool' : 'jupiter';
-}
-
-/** Bins a swap moves the price by before a zap deposits, which its bin tolerance has to cover. */
-export async function binsMoved(dlmm: DLMM, endPrice: Decimal): Promise<number> {
-  const { price } = await dlmm.getActiveBin();
-  const bins = endPrice
-    .div(new Decimal(price))
-    .ln()
-    .div(Math.log1p(dlmm.lbPair.binStep / 10_000));
-  return Math.ceil(bins.abs().toNumber());
-}
-
-/**
- * A DLMM zap takes the bin array of the lower bin and the one after it as they are. Returns the
- * instructions that create the ones of those that are missing.
- */
-export function createZapBinArrays(dlmm: DLMM, minBinId: number, funder: TransactionSigner) {
-  const lower = binIdToBinArrayIndex(minBinId);
-  return dlmm.initializeBinArrays([lower, lower + 1n], funder);
 }
 
 export const zapInInput = {

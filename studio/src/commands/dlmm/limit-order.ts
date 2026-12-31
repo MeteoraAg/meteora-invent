@@ -5,7 +5,6 @@ import {
   type ParsedLimitOrderWithPubkey,
 } from '@meteora-ag/dlmm';
 import { generateKeyPairSigner } from '@solana/kit';
-import Decimal from 'decimal.js';
 import { z } from 'zod';
 import { toBaseUnits, toUiAmount } from '../../core/amount';
 import { defineCommand } from '../../core/command';
@@ -58,9 +57,7 @@ const placeLimitOrder = defineCommand({
       const deposit = toBaseUnits(order.amount, decimals);
       amounts.set(binId, (amounts.get(binId) ?? 0n) + deposit);
     }
-    const bins = [...amounts]
-      .sort(([a], [b]) => a - b)
-      .map(([id, binAmount]) => ({ id, amount: binAmount }));
+    const bins = [...amounts].map(([id, binAmount]) => ({ id, amount: binAmount }));
 
     const limitOrder = await generateKeyPairSigner();
     const { instructions } = await dlmm.placeLimitOrder({
@@ -90,9 +87,6 @@ const STATUSES = {
   [LimitOrderStatus.Fulfilled]: 'filled',
 };
 
-/** The SDK prints small amounts in exponential notation. */
-const plain = (value: string) => new Decimal(value).toFixed();
-
 function describeBins(
   grid: PriceGrid,
   { limitOrderBinData }: ParsedLimitOrderWithPubkey['limitOrderData']
@@ -102,11 +96,11 @@ function describeBins(
     .map((bin) => ({
       price: priceOfBin(grid, bin.binId),
       status: STATUSES[bin.status],
-      amount: plain(bin.isAskSide ? bin.depositAmountX : bin.depositAmountY),
-      filled: plain(bin.isAskSide ? bin.filledAmountX : bin.filledAmountY),
-      received: plain(bin.isAskSide ? bin.swappedAmountY : bin.swappedAmountX),
-      feeX: plain(bin.feeAmountX),
-      feeY: plain(bin.feeAmountY),
+      amount: bin.isAskSide ? bin.depositAmountX : bin.depositAmountY,
+      filled: bin.isAskSide ? bin.filledAmountX : bin.filledAmountY,
+      received: bin.isAskSide ? bin.swappedAmountY : bin.swappedAmountX,
+      feeX: bin.feeAmountX,
+      feeY: bin.feeAmountY,
     }));
 }
 
