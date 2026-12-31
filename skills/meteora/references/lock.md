@@ -57,7 +57,7 @@ Many recipients (`openedLocks` of `recipients` in `lock-get-root-escrow` tracks 
 
 ## SDK
 
-`@meteora-ag/met-lock-sdk@2.0.0`, types in its `dist`. Sending is in `sdk.md`.
+`@meteora-ag/met-lock-sdk@2.0.1`, types in its `dist`. Sending is in `sdk.md`.
 
 ```ts
 import { LockClient, deriveEscrow } from '@meteora-ag/met-lock-sdk';

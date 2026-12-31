@@ -399,11 +399,7 @@ const mergePositions = defineCommand({
       findPosition(context, input.pool, owner.address, input.sourcePosition),
     ]);
     const currentPoint = await getCurrentPoint(context.rpc, state.activationType);
-    const { vestings, innerReleasable, releasable } = await loadVesting(
-      context,
-      source,
-      currentPoint
-    );
+    const { vestings, releasable } = await loadVesting(context, source, currentPoint);
     const unlocked = source.positionState.unlockedLiquidity + releasable;
     if (unlocked !== positionLiquidity(source.positionState)) {
       throw invalidInput('The source position has locked liquidity, so it cannot be closed');
@@ -422,11 +418,7 @@ const mergePositions = defineCommand({
       positionANftAccount: target.positionNftAccount,
       positionB: source.position,
       positionBNftAccount: source.positionNftAccount,
-      // The SDK counts the vesting accounts it is given, not what the position releases itself.
-      positionBState: {
-        ...source.positionState,
-        unlockedLiquidity: source.positionState.unlockedLiquidity + innerReleasable,
-      },
+      positionBState: source.positionState,
       positionBVestings: vestings,
       poolState: state,
       currentPoint,

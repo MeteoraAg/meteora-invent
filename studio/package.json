@@ -18,11 +18,11 @@
     "type-check": "tsc"
   },
   "dependencies": {
-    "@meteora-ag/cp-amm-sdk": "^2.0.1",
+    "@meteora-ag/cp-amm-sdk": "^2.0.2",
     "@meteora-ag/dlmm": "^2.0.1",
     "@meteora-ag/dlmm-pro-sdk": "^0.3.1",
     "@meteora-ag/dynamic-bonding-curve-sdk": "^3.0.1",
-    "@meteora-ag/met-lock-sdk": "^2.0.0",
+    "@meteora-ag/met-lock-sdk": "^2.0.1",
     "@meteora-ag/zap-sdk": "^3.0.0",
     "@solana-program/system": "^0.16.0",
     "@solana-program/token-2022": "^0.20.2",

@@ -5,7 +5,7 @@ is quote tokens per base token. A pool covers either a fixed price range or, whe
 every price. Liquidity is held in positions, each owned through a Token 2022 NFT, and a position's
 liquidity is unlocked, vesting or permanently locked. There is one custom pool per token pair, and
 one pool per static config and pair. Commands identify a position by its NFT mint. SDK:
-`@meteora-ag/cp-amm-sdk@2.0.1`.
+`@meteora-ag/cp-amm-sdk@2.0.2`.
 
 ## Choose
 
@@ -157,8 +157,6 @@ What the types do not show:
 - For Token 2022 mints, pass `inputTokenInfo` and `outputTokenInfo` to `getDepositQuote` too, so
   that transfer fees are counted.
 - The amount thresholds are the most a deposit may take and the least `removeLiquidity` may pay.
-- `createPool` and `createCustomPool` leave a wrapped SOL account open. Append
-  `await unwrapSOLInstruction(owner)` when one of the tokens is SOL.
 - `getAllVestingsByPosition` scans program accounts, and it does not list a vesting schedule that is
   stored in the position itself.
 

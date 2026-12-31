@@ -17,7 +17,6 @@ import {
   MIN_FEE_BPS,
   MIN_SQRT_PRICE,
   NATIVE_MINT,
-  unwrapSOLInstruction,
   type PoolFeesParams,
 } from '@meteora-ag/cp-amm-sdk';
 import { generateKeyPairSigner, type Address } from '@solana/kit';
@@ -342,12 +341,7 @@ const createPool = defineCommand({
             activationType: ACTIVATION_TYPES[source.parameters.activationType],
             hasAlphaVault: false,
           });
-    // The SDK wraps SOL for a new pool and leaves the wrapped account open.
-    const unwrap = [baseMint, quoteMint].includes(NATIVE_MINT)
-      ? [await unwrapSOLInstruction(wallet)]
-      : [];
-
-    await context.send({ label: 'Create pool', instructions: [...instructions, ...unwrap] });
+    await context.send({ label: 'Create pool', instructions });
     return {
       pool:
         'config' in source

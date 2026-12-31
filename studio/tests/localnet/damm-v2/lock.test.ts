@@ -51,6 +51,26 @@ describe('damm-v2 locks', () => {
     );
   });
 
+  it('merges a position whose schedule has ended', async () => {
+    const { wallet, pool } = await createPool();
+    const [target] = await getPositions(wallet, pool);
+    const { result } = await wallet.run('damm-v2-split-position', { pool, bps: 5000 });
+    const { newPosition: sourcePosition } = result;
+    await wallet.run('damm-v2-lock-position', {
+      pool,
+      position: sourcePosition,
+      vesting: { cliffUnlockBps: 5000, bpsPerPeriod: 5000, periodFrequency: 1, numberOfPeriod: 1 },
+    });
+    await setTimeout(3000);
+    await wallet.run('damm-v2-merge-positions', {
+      pool,
+      position: target.position,
+      sourcePosition,
+    });
+    const [merged] = await getPositions(wallet, pool);
+    assert.ok(Math.abs(Number(merged.baseAmount) / Number(target.baseAmount) - 1) < 0.001);
+  });
+
   it('rejects a schedule that does not add up', async () => {
     const { wallet, pool } = setup;
     const { result } = await wallet.run('damm-v2-open-position', { pool, quoteAmount: '1' });

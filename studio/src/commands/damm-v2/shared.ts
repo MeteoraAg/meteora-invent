@@ -4,14 +4,14 @@ import {
   CpAmm,
   getAvailableVestingLiquidity,
   getLiquidityHandler,
+  getPriceFromSqrtPrice,
+  getSqrtPriceFromPrice,
   getTokenProgram,
   Rounding,
   type PoolState,
-  type VestingState,
 } from '@meteora-ag/cp-amm-sdk';
 import type { Account, Address, TransactionSigner } from '@solana/kit';
 import { fetchAllMint, type Mint } from '@solana-program/token-2022';
-import Decimal from 'decimal.js';
 import { toUiAmount } from '../../core/amount';
 import type { Context } from '../../core/context';
 import { invalidInput, notFound } from '../../core/errors';
@@ -75,24 +75,13 @@ export const toUi = ({ mint }: Token, amount: bigint) => toUiAmount(amount, mint
 export const paid = (amount: bigint, { mint, currentEpoch }: Token) =>
   calculateTransferFeeIncludedAmount(amount, mint, currentEpoch).amount;
 
-const PreciseDecimal = Decimal.clone({ precision: 64 });
-const Q64 = new PreciseDecimal(2).pow(64);
 const PRICE_DIGITS = 10;
 
-/** The price of one raw unit of the base token in raw units of the quote token. */
-const rawUnitScale = (base: Token, quote: Token) =>
-  new PreciseDecimal(10).pow(quote.mint.data.decimals - base.mint.data.decimals);
-
-export function sqrtPriceOf(price: string, base: Token, quote: Token): bigint {
-  const sqrtPrice = new PreciseDecimal(price).mul(rawUnitScale(base, quote)).sqrt().mul(Q64);
-  return BigInt(sqrtPrice.floor().toFixed());
-}
+export const sqrtPriceOf = (price: string, base: Token, quote: Token): bigint =>
+  getSqrtPriceFromPrice(price, base.mint.data.decimals, quote.mint.data.decimals);
 
 export const priceOf = (sqrtPrice: bigint, base: Token, quote: Token): string =>
-  new PreciseDecimal(sqrtPrice.toString())
-    .div(Q64)
-    .pow(2)
-    .div(rawUnitScale(base, quote))
+  getPriceFromSqrtPrice(sqrtPrice, base.mint.data.decimals, quote.mint.data.decimals)
     .toSignificantDigits(PRICE_DIGITS)
     .toFixed();
 
@@ -167,8 +156,7 @@ export async function loadVesting(
     account: publicKey,
     vestingState: account,
   }));
-  // The SDK reads nothing but the schedule, which the position holds in the same layout.
-  const innerReleasable = getAvailableVestingLiquidity({ innerVesting } as VestingState, now);
+  const innerReleasable = getAvailableVestingLiquidity(positionState, now);
   const releasable = vestings.reduce(
     (total, { vestingState }) => total + getAvailableVestingLiquidity(vestingState, now),
     innerReleasable
