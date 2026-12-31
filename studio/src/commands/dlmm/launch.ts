@@ -50,8 +50,9 @@ const seedLiquidityLfg = defineCommand({
     ...seedInput,
     minPrice: price('Lowest price of the curve, at or above the pool price. Rounds down to a bin'),
     maxPrice: price('Price the curve ends below. Rounds up to a bin'),
-    curvature: z.number().gt(0).max(1).prefault(0.6).meta({
-      description: 'Shape of the curve, above 0 and up to 1. Lower puts more at the low prices',
+    curvature: z.number().min(0.05).max(100).prefault(0.6).meta({
+      description:
+        'Shape of the curve, 0.05 to 100. Above 1 puts more at the low prices, below 1 more at the high prices',
     }),
   }),
   async run(context, input) {
