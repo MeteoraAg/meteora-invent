@@ -60,7 +60,7 @@ minimum amounts, so the split between the tokens follows the price when it lands
 
 ## SDK
 
-`@meteora-ag/dlmm@2.0.2-rc.0` with `@solana/kit` 8. `signer` is a `TransactionSigner`, amounts are
+`@meteora-ag/dlmm@2.0.2` with `@solana/kit` 8. `signer` is a `TransactionSigner`, amounts are
 `bigint` base units, and builders return instructions to send as in `sdk.md`.
 
 Quote and swap token X for token Y:

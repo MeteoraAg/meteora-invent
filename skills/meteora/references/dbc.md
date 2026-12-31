@@ -70,9 +70,9 @@ Graduation and payouts:
 
 ## SDK
 
-`@meteora-ag/dynamic-bonding-curve-sdk@3.0.2-rc.0`. `wallet` is a `TransactionSigner`. Curve
-builders take whole tokens, everything else takes `bigint` base units. Send the `instructions` as
-described in [sdk.md](sdk.md).
+`@meteora-ag/dynamic-bonding-curve-sdk@3.0.2`. `wallet` is a `TransactionSigner`. Curve builders
+take whole tokens, everything else takes `bigint` base units. Send the `instructions` as described
+in [sdk.md](sdk.md).
 
 Launch a token on an existing config:
 
