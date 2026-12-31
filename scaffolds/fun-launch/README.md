@@ -44,12 +44,18 @@ pnpm studio dbc-create-config --config my-config.jsonc --rpc <mainnet RPC> --sen
 | `src/lib/client.ts`             | The RPC client, the wallet, the priority fee               |
 | `src/lib/market-data.ts`        | Prices, trades and holders, from the Jupiter data API      |
 | `src/lib/storage.ts`            | Where images and metadata are stored                       |
+| `src/lib/trusted-url.ts`        | The hosts that token images and metadata may load from     |
 | `src/app/api/metadata/route.ts` | Receives the launch form and stores its image and metadata |
+
+Token creators choose the URLs of their images and metadata, so the site loads them only from the
+Jupiter image cache and your bucket. A token with an image elsewhere shows its first letter. To
+trust another host, add it to `src/lib/trusted-url.ts`.
 
 ## Deploy it
 
-On Vercel, set the root directory to `scaffolds/fun-launch` and add the variables above. Variables
-that start with `NEXT_PUBLIC_` are built into the site, so redeploy after you change one.
+On Vercel, set the root directory to `scaffolds/fun-launch` and add the variables above.
+`S3_PUBLIC_URL` and variables that start with `NEXT_PUBLIC_` are built into the site, so redeploy
+after you change one.
 
 Before you open it to the public:
 

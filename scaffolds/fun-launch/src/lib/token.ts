@@ -15,6 +15,7 @@ import {
 import { fetchMint } from '@solana-program/token-2022';
 import { z } from 'zod';
 import { client } from './client';
+import { trustedUrl } from './trusted-url';
 
 const string = () => addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder());
 
@@ -30,7 +31,7 @@ const metadataDecoder = getStructDecoder([
 const text = z.string().optional().catch(undefined);
 
 const jsonSchema = z.object({
-  image: text,
+  image: text.transform((url) => trustedUrl(url)),
   description: text,
   website: text,
   twitter: text,
@@ -46,9 +47,12 @@ export interface TokenInfo extends Partial<z.infer<typeof jsonSchema>> {
 /** Reads a token from the chain, for the seconds after a launch in which no indexer knows it. */
 export async function fetchTokenInfo(mint: Address): Promise<TokenInfo> {
   const { name, symbol, uri } = await fetchOnChainMetadata(mint);
-  const json = await fetch(uri)
-    .then((response) => response.json())
-    .catch(() => null);
+  const url = trustedUrl(uri);
+  const json =
+    url &&
+    (await fetch(url)
+      .then((response) => response.json())
+      .catch(() => null));
   return { ...jsonSchema.safeParse(json).data, mint, name, symbol };
 }
 

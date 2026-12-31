@@ -1,4 +1,5 @@
 import { POOL_CONFIG } from './site';
+import { trustedUrl } from './trusted-url';
 
 const API_URL = 'https://datapi.jup.ag';
 
@@ -79,6 +80,11 @@ async function request<Body>(path: string, init?: RequestInit): Promise<Body> {
   return response.json();
 }
 
+const withTrustedIcon = (listing: TokenListing): TokenListing => ({
+  ...listing,
+  baseAsset: { ...listing.baseAsset, icon: trustedUrl(listing.baseAsset.icon) },
+});
+
 /** Tokens of the configured pool config, or of every DBC launchpad while none is set. */
 export async function fetchBoard(board: Board, signal?: AbortSignal): Promise<TokenListing[]> {
   const filter = POOL_CONFIG ? { partnerConfigs: [POOL_CONFIG] } : { launchpads: ['met-dbc'] };
@@ -91,7 +97,7 @@ export async function fetchBoard(board: Board, signal?: AbortSignal): Promise<To
       signal,
     }
   );
-  return boards[board]?.pools ?? [];
+  return (boards[board]?.pools ?? []).map(withTrustedIcon);
 }
 
 /** Returns null for a token that is not indexed, which is the case for a few seconds after a launch. */
@@ -102,7 +108,7 @@ export async function fetchListing(
   const { pools } = await request<{ pools: TokenListing[] }>(`/v1/pools?assetIds=${mint}`, {
     signal,
   });
-  return pools[0] ?? null;
+  return pools[0] ? withTrustedIcon(pools[0]) : null;
 }
 
 export async function fetchDescription(mint: string, signal?: AbortSignal): Promise<string | null> {
