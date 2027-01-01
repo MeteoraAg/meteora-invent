@@ -8,9 +8,9 @@ packages:
 minimumReleaseAge: 10080
 # The @solana/kit releases of Meteora's own SDKs. Drop an entry once its version is a week old.
 minimumReleaseAgeExclude:
-  - '@meteora-ag/cp-amm-sdk@2.0.2'
+  - '@meteora-ag/cp-amm-sdk@2.0.3'
   - '@meteora-ag/dlmm@2.0.2'
-  - '@meteora-ag/dlmm-pro-sdk@0.3.2'
+  - '@meteora-ag/dlmm-pro-sdk@0.3.3'
   - '@meteora-ag/dynamic-bonding-curve-sdk@3.0.2'
   - '@meteora-ag/met-lock-sdk@2.0.1'
   - '@meteora-ag/zap-sdk@3.1.1'
