@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1100.0",
-    "@meteora-ag/cp-amm-sdk": "^2.0.2",
+    "@meteora-ag/cp-amm-sdk": "^2.0.3",
     "@meteora-ag/dynamic-bonding-curve-sdk": "^3.0.2",
     "@solana-program/token-2022": "^0.20.2",
     "@solana/kit": "^8.7.0",

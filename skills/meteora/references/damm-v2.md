@@ -5,7 +5,7 @@ is quote tokens per base token. A pool covers either a fixed price range or, whe
 every price. Liquidity is held in positions, each owned through a Token 2022 NFT, and a position's
 liquidity is unlocked, vesting or permanently locked. There is one custom pool per token pair, and
 one pool per static config and pair. Commands identify a position by its NFT mint. SDK:
-`@meteora-ag/cp-amm-sdk@2.0.2`.
+`@meteora-ag/cp-amm-sdk@2.0.3`.
 
 ## Choose
 

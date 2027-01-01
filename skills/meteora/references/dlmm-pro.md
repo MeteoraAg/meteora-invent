@@ -58,7 +58,7 @@ so a delegate acts through the SDK.
 
 ## SDK
 
-`@meteora-ag/dlmm-pro-sdk@0.3.2`. `wallet` is a `TransactionSigner` and amounts are `bigint` base
+`@meteora-ag/dlmm-pro-sdk@0.3.3`. `wallet` is a `TransactionSigner` and amounts are `bigint` base
 units. Send the `instructions` as described in [sdk.md](sdk.md). The client has the builders in
 `pool`, `position`, `limitOrder` and `reward`, and the reads in `state`.
 
