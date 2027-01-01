@@ -166,8 +166,8 @@ importers:
         specifier: ^2.0.1
         version: 2.0.1(@solana/kit@8.7.0(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.0.6))(@solana/sysvars@8.7.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))
       '@meteora-ag/zap-sdk':
-        specifier: ^3.1.1
-        version: 3.1.1(@solana/kit@8.7.0(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.0.6))(@solana/sysvars@8.7.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))
+        specifier: ^3.1.2
+        version: 3.1.2(@solana/kit@8.7.0(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.0.6))(@solana/sysvars@8.7.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))
       '@solana-program/system':
         specifier: ^0.16.0
         version: 0.16.0(@solana/kit@8.7.0(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.0.6))
@@ -787,8 +787,8 @@ packages:
     peerDependencies:
       '@solana/kit': ^8.6.0
 
-  '@meteora-ag/zap-sdk@3.1.1':
-    resolution: {integrity: sha512-hr59Tk+e50mt8I8BgfBF1x2SBWP9ZG2RayUQaB/CrjxaPL7VQj1nimI2QT+NK4z0IKqHGCjPN2mdfow9RLH5Xw==}
+  '@meteora-ag/zap-sdk@3.1.2':
+    resolution: {integrity: sha512-8gAdJgqbvaBbpMNR17z+i2kdzVV7ogghvIl2OtK/czEhvVdzkoEoEbUFzGHvjPCAAeJ77CQmddcFXWqb1OQe9A==}
     peerDependencies:
       '@solana/kit': ^8.6.0
 
@@ -3262,7 +3262,7 @@ snapshots:
       - '@solana/sysvars'
       - '@solana/zk-sdk'
 
-  '@meteora-ag/zap-sdk@3.1.1(@solana/kit@8.7.0(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.0.6))(@solana/sysvars@8.7.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))':
+  '@meteora-ag/zap-sdk@3.1.2(@solana/kit@8.7.0(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.0.6))(@solana/sysvars@8.7.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))':
     dependencies:
       '@meteora-ag/cp-amm-sdk': 2.0.3(@solana/kit@8.7.0(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.0.6))(@solana/sysvars@8.7.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))
       '@meteora-ag/dlmm': 2.0.2(@solana/kit@8.7.0(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.0.6))(@solana/sysvars@8.7.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3))

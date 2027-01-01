@@ -17,7 +17,7 @@ metadata: {"version": "3.0.0", "author": "MeteoraAg", "openclaw": {"emoji": "ðŸŒ
 | DLMM                        | Liquidity in price bins of the LP's choice, active strategies, limit orders                                           | `@meteora-ag/dlmm@2.0.2`                           | [dlmm.md](references/dlmm.md)         |
 | DLMM Pro (beta)             | Several price ranges in one position, limit orders, timed launches, permanent and vesting locks                       | `@meteora-ag/dlmm-pro-sdk@0.3.3`                   | [dlmm-pro.md](references/dlmm-pro.md) |
 | Meteora Lock                | Locking tokens for a recipient with a cliff and periodic unlocks                                                      | `@meteora-ag/met-lock-sdk@2.0.1`              | [lock.md](references/lock.md)         |
-| Zap                         | Entering, leaving or rebalancing a position with a single token                                                       | `@meteora-ag/zap-sdk@3.1.1`                        | [zap.md](references/zap.md)           |
+| Zap                         | Entering, leaving or rebalancing a position with a single token                                                       | `@meteora-ag/zap-sdk@3.1.2`                        | [zap.md](references/zap.md)           |
 
 A token that does not exist yet goes to DBC. A token that already trades goes to DAMM v2 for a pool
 that runs by itself, or to DLMM or DLMM Pro for liquidity in chosen price ranges. For a

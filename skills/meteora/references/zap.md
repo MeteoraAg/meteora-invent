@@ -59,7 +59,7 @@ with `dlmm-pro-get-limit-orders` and cancel it with `dlmm-pro-cancel-limit-order
 
 ## SDK
 
-`@meteora-ag/zap-sdk@3.1.1`. `owner` is a `TransactionSigner` and amounts are `bigint` base units.
+`@meteora-ag/zap-sdk@3.1.2`. `owner` is a `TransactionSigner` and amounts are `bigint` base units.
 Every builder returns `instructions` and `addressesByLookupTableAddress`. Send them as described in
 [sdk.md](sdk.md), in one version 1 transaction, or in version 0 with those lookup tables when a
 Jupiter route does not fit.

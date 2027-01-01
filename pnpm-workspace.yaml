@@ -13,7 +13,7 @@ minimumReleaseAgeExclude:
   - '@meteora-ag/dlmm-pro-sdk@0.3.3'
   - '@meteora-ag/dynamic-bonding-curve-sdk@3.0.2'
   - '@meteora-ag/met-lock-sdk@2.0.1'
-  - '@meteora-ag/zap-sdk@3.1.1'
+  - '@meteora-ag/zap-sdk@3.1.2'
   # Patched releases for an advisory in the lint setup.
   - '@isaacs/nonrecursive-glob-match@1.1.13'
   - 'minimatch@11.0.25'
